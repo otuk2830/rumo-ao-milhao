@@ -1083,3 +1083,17 @@ html.priv .dym .money, html.priv .dys .money{filter:blur(6px)}
 .sim-cur button.on{background:var(--g-acc2); color:var(--g-bg); font-weight:600}
 /* 10.8 — title a little lower, clear of the blur-and-darken fade iOS draws under the status bar */
 body.glassy .top, body.glassy .top.small{padding-top:calc(var(--safe-t) + 30px)}
+
+.sim-tabs{display:grid; grid-template-columns:1fr 1fr; border:1px solid var(--g-track); border-radius:999px; padding:3px; margin:0 0 14px}
+.sim-tabs button{background:none; border:0; color:var(--g-mut); font:inherit; font-size:14px; padding:8px 0; border-radius:999px; cursor:pointer}
+.sim-tabs button.on{background:var(--g-acc2); color:var(--g-bg); font-weight:600}
+.sim-cur-s{display:flex; width:max-content; margin-top:6px} .sim-cur-s button{padding:3px 12px}
+.sim-ih{font-size:13px; color:var(--g-mut); padding:14px 0 2px}
+.sim-sp{display:grid; grid-template-columns:auto 1fr auto; align-items:center; column-gap:12px; padding:11px 0; border-bottom:1px solid var(--g-track)}
+.sim-spn{display:flex; flex-direction:column; font-size:15px} .sim-spn small{font-size:12px; color:var(--g-mut); margin-top:2px; font-variant-numeric:tabular-nums}
+.sim-sp b{font-size:20px; font-weight:500; font-variant-numeric:tabular-nums; text-align:right}
+.sim-none{font-size:13px; color:var(--g-mut); padding:12px 0 0}
+.sim-note{font-size:12px; color:var(--g-mut); padding:10px 0 4px; line-height:1.45}
+
+
+.gonde{display:flex; justify-content:space-between; align-items:center; margin-top:10px; padding-top:12px; border-top:1px solid var(--g-track); font-size:13.5px; color:var(--g-acc2); cursor:pointer}

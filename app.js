@@ -4,7 +4,7 @@
 'use strict';
 
 const APP_ID = 'rumo-ao-milhao';
-const APP_VERSION = '10.9';
+const APP_VERSION = '11.0';
 document.addEventListener('touchstart', () => {}, { passive: true }); // lets iPhone show the pressed state
 const K_META = 'rumo.meta.v1';   // { salt }
 const K_DATA = 'rumo.data.v1';   // { iv, ct }  (encrypted app data)
@@ -674,6 +674,14 @@ const apMonthB = (m, fx, gbpTot) => (BASE() === 'GBP' ? num(gbpTot) : apMonthBRL
 // a month's aportes in R$: each logged entry at the rate of its own day (typed in R$ = exact); only a monthly total typed by hand, with no entries behind it, uses the month's rate
 const apMonthBRL = (m, fx, gbpTot) => { const L = (DB.apLog || []).filter((e) => e.date.slice(0, 7) === m);
   return L.reduce((t, e) => t + apBRL(e), 0) + (num(gbpTot) - L.reduce((t, e) => t + num(e.gbp), 0)) * num(fx); };
+// Modified Dietz weight of a month's new money, in the base currency. Each logged aporte/retirada counts for the part of the
+// period it was invested: an entry on day d of a T-day period counts (T − d) ÷ T (end of day d). A total typed by hand with
+// no dated entries behind it keeps the old mid-month guess (½). T = days in the month, or days so far for the current month.
+const daysInM = (m) => { const [y, mo] = m.split('-').map(Number); return new Date(y, mo, 0).getDate(); };
+const periodDays = (m) => (m === ym() ? new Date().getDate() : daysInM(m));
+const apWeightB = (m, fx, gbpTot, T = periodDays(m)) => { const L = (DB.apLog || []).filter((e) => e.date.slice(0, 7) === m);
+  let w = 0; for (const e of L) w += apB(e) * Math.max(0, Math.min(1, (T - Number(e.date.slice(8))) / T));
+  const rest = num(gbpTot) - L.reduce((t, e) => t + num(e.gbp), 0); return w + 0.5 * (BASE() === 'GBP' ? rest : rest * num(fx)); };
 const apTxt = (e) => (typeof e.brl === 'number' ? brl(Math.abs(e.brl)) : gbp(Math.abs(e.gbp), 2));
 // once you log aportes in the app, a month with no entries simply had no new money (0), instead of "não informado"
 const apLogStart = () => { let m = null; for (const e of DB.apLog || []) if (e.note !== 'digitado antes' && (!m || e.date < m)) m = e.date; return m ? m.slice(0, 7) : null; };
@@ -962,10 +970,10 @@ function liveLocal(P) { return monthLocal(ym(), { d: today(), n: natNow(P), g: D
 function localMonth(month) { return monthLocal(month, null); }
 const catNow = (P) => { const o = {}; for (const k in P.v) o[k] = Math.round(P.v[k] * 100) / 100; o.caixa = Math.round(num(DB.balances.caixa) * 100) / 100; return o; };
 // "where did the growth come from": total change − aportes = real growth; split into dividends + price/FX, and by category when both ends have it
-function growthBreak(from, to, apBRLv, divBRL, loc) {
+function growthBreak(from, to, apBRLv, divBRL, loc, pctM) {
   const chg = to.v - from.v, real = chg - apBRLv, cats = from.c && to.c ? Object.keys(CAT_N).map((k) => ({ k, n: CAT_N[k], d: num(to.c[k]) - num(from.c[k]) })) : null;
   const inv = loc ? loc.gainR : real, fx = loc ? real - loc.gainR : null;   // investment result (no FX) and the exchange-rate part
-  return { chg, ap: apBRLv, real, div: divBRL, val: inv - divBRL, fx, rl: loc ? loc.r : null, pct: from.v ? real / (from.v + 0.5 * apBRLv) : 0, cats };
+  return { chg, ap: apBRLv, real, div: divBRL, val: inv - divBRL, fx, rl: loc ? loc.r : null, pct: typeof pctM === 'number' ? pctM : from.v ? real / (from.v + 0.5 * apBRLv) : 0, cats };
 }
 function yearTable() {   // one line per year, no-FX return when known
   const R = returnsData(); if (!R.years.length) return '';
@@ -1602,7 +1610,7 @@ const kTicks = { callback: (v) => (Math.abs(v) >= 1000 ? (v / 1000).toLocaleStri
 const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const gridOpts = () => ({ color: cssVar('--line') });
 
-/* time-weighted return: each month = (end − start − aporte) / (start + ½·aporte), months compounded */
+/* each month = (end − start − aportes) / (start + aportes weighted by the days they were invested) (Modified Dietz), months compounded */
 function returnsData() {
   const H = histLive(), months = [];
   for (let i = 1; i < H.length; i++) {
@@ -1612,17 +1620,17 @@ function returnsData() {
     if (pa === null || pb === null) continue;   // £ base: a month with no rate can't be measured
     if (b.live) {   // this month so far: same figure as the Painel
       if (b.aporteGBP === null || b.aporteGBP === undefined) continue;
-      const C = apMonthB(b.month, b.fx, b.aporteGBP), ll = liveLocal(portfolio()), den = pa + 0.5 * C;   // % and value from the same two numbers (end of last month → now)
-      if (den > 0) months.push({ month: b.month, gain: pb - pa - C, r: (pb - pa - C) / den, aporte: C, rl: ll ? ll.r : null, live: true, start: pa, end: pb, method: 'Dietz modificado (mês atual, até agora)' }); continue;
+      const C = apMonthB(b.month, b.fx, b.aporteGBP), W = apWeightB(b.month, b.fx, b.aporteGBP), ll = liveLocal(portfolio()), den = pa + W;   // % and value from the same two numbers (end of last month → now)
+      if (den > 0) months.push({ month: b.month, gain: pb - pa - C, r: (pb - pa - C) / den, aporte: C, w: W, rl: ll ? ll.r : null, live: true, start: pa, end: pb, method: 'Dietz modificado (mês atual, até agora)' }); continue;
     }
     const lm = localMonth(b.month), rl = lm ? lm.r : null;
     const dm = b.month < ym() ? dailyMonth(b.month) : null; if (dm) { months.push({ ...dm, rl }); continue; }   // daily data covers it → exact
     const apG = b.aporteGBP === null || b.aporteGBP === undefined ? apOf(b.month) : b.aporteGBP;
     if (apG === null) continue; // aporte unknown → month can't be measured
     const fx = b.fx || (num(apG) === 0 ? 1 : null); if (!fx) continue;   // rate is fetched in the background for old months
-    const C = apMonthB(b.month, fx, apG), den = pa + 0.5 * C;
+    const C = apMonthB(b.month, fx, apG), W = apWeightB(b.month, fx, apG), den = pa + W;
     if (den <= 0) continue;
-    months.push({ month: b.month, gain: pb - pa - C, r: (pb - pa - C) / den, aporte: C, rl, start: pa, end: pb, method: 'Dietz modificado (valores de fim de mês)' });
+    months.push({ month: b.month, gain: pb - pa - C, r: (pb - pa - C) / den, aporte: C, w: W, rl, start: pa, end: pb, method: 'Dietz modificado (valores de fim de mês)' });
   }
   const years = {};
   for (const m of months) {
@@ -1750,8 +1758,8 @@ function vPainel() {
   const apNowGBP = (() => { const a = apSum(ym()); if (a !== null) return a; const dv = DB.draft.month === ym() ? DB.draft.aporteGBP : null; if (dv !== null && dv !== undefined) return dv; const h = DB.history.find((x) => x.month === ym()); if (h && h.aporteGBP !== null && h.aporteGBP !== undefined) return h.aporteGBP; if (apOf(ym()) === 0) return 0; return h && h.aporteGBP !== undefined ? h.aporteGBP : null; })();
   const prevB = prevM ? inB(prevM.pat, prevM.fx) : null, nowB = inB(P.total, DB.prices.gbpbrl);   // in the base currency, each at its own rate
   const mRealV = prevM && apNowGBP !== null && apNowGBP !== undefined ? nowB - prevB - apMonthB(ym(), DB.prices.gbpbrl, apNowGBP) : null;   // in base
-  const mReal = (() => { if (!prevM || !prevB || mRealV === null) return null;   // same method as Histórico: (now − start − aportes) ÷ (start + ½ aportes)
-    const C = apMonthB(ym(), DB.prices.gbpbrl, apNowGBP), den = prevB + 0.5 * C; return den > 0 ? mRealV / den : null; })();
+  const mReal = (() => { if (!prevM || !prevB || mRealV === null) return null;   // same method as Histórico: (now − start − aportes) ÷ (start + aportes weighted by their days)
+    const den = prevB + apWeightB(ym(), DB.prices.gbpbrl, apNowGBP); return den > 0 ? mRealV / den : null; })();
   // crypto 24h move, weighted by what you hold of each coin
   const c24 = (() => { let now = 0, before = 0, any = false; for (const x of cs.coins) { const ch = DB.prices[x.k + '_24h']; if (typeof ch !== 'number' || !x.valUSD) continue; any = true; now += x.valUSD; before += x.valUSD / (1 + ch / 100); } return any && before ? now / before - 1 : null; })();
   const aportesYearGBP = DB.history.filter((h) => h.month.startsWith(st.year) && h.aporteGBP).reduce((a, h) => a + h.aporteGBP, 0);
@@ -1831,7 +1839,7 @@ function vPainel() {
      ${(() => { // lifetime profit/loss of what you hold: every asset and coin with an average price, against what it cost
        const { cost, pl } = lifePL(cs);
        if (!cost) return '';
-       return `<div class="glife2"><span>Lucro total</span><b class="${pl < 0 ? 'neg' : 'pos'}">${signed(pct, pl / cost)}</b><span class="money">· ${signed(CV, pl)}</span><a class="sim-lk" id="p-sim">E se…?</a></div>`; })()}
+       return `<div class="glife2"><span>Lucro na carteira</span><b class="${pl < 0 ? 'neg' : 'pos'}">${signed(pct, pl / cost)}</b><span class="money">· ${signed(CV, pl)}</span><a class="sim-lk" id="p-sim">E se…?</a></div>`; })()}
    </div>
 
     </div>
@@ -1863,6 +1871,7 @@ function vPainel() {
      <div class="gll">Onde está</div>
      ${cats.map((c) => `<div class="grow click" onclick="${GO[c.k]}"><div class="grl"><span class="gdot" style="background:${GC[c.k]}"></span><span class="gn">${c.n}</span><span class="gvs money">${CV(c.v)}</span><span class="gpb">${pct(P.total ? c.v / P.total : 0).replace(/(\d),(\d)\d%/, '$1,$2%')}</span><span class="gch">›</span></div>
        ${c.cur !== null ? `<div class="gbl"><div class="gtrk"><i style="width:${Math.min(100, (c.cur / 0.5) * 100).toFixed(1)}%;background:${GC[c.k]}"></i><span style="left:${Math.min(100, (c.tgt / 0.5) * 100).toFixed(1)}%"></span></div><span class="gtl1 ${c.cur < c.tgt ? 'gbelow' : ''}">${c.cur < c.tgt ? `faltam <span class="money">${CV(c.tgt * (P.total - num(DB.balances.caixa)) - c.v)}</span>` : 'acima da meta'}</span></div>` : '<div class="gbl"><span class="gtl1">fora das metas</span></div>'}</div>`).join('')}
+     <a class="gonde" id="p-onde">Onde colocar o próximo aporte <span class="gch">›</span></a>
    </div>
 
    ${divCard.replace('<div class="gl', '<div data-k="div" class="gl')}
@@ -1903,17 +1912,33 @@ function vPainel() {
     g.addEventListener('scroll', () => { if (hold !== null && Math.abs(g.scrollLeft - hold) > 0.5) g.scrollLeft = hold; }, { passive: true });
     dots.forEach((d) => (d.onclick = () => g.scrollTo({ left: (Number(d.dataset.i) + 1) * W(), behavior: 'smooth' }))); } }
   $('#spark-tap') && ($('#spark-tap').onclick = (e) => { e.stopPropagation(); patSheet(); });
-  $$('#p-sim').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); simSheet(); }));
+  $$('#p-sim').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); simSheet('btc'); }));
+  $('#p-onde') && ($('#p-onde').onclick = (e) => { e.preventDefault(); e.stopPropagation(); simSheet('inv'); setTimeout(() => $('#sim-inv')?.focus(), 300); });
   $('.dchip') && ($('.dchip').onclick = (e) => { e.stopPropagation(); todaySheet(CV); });
   { const sel = $('#pb3sel'), cs = $$('.pb3 .c'), show = (c) => { cs.forEach((x) => x.classList.toggle('sel', x === c)); const r = c.dataset.br; sel.innerHTML = `${ymLong(c.dataset.bm)}${c.dataset.bm === ym() ? ' · em andamento' : ''} <b class="${r === '' ? '' : Number(r) < 0 ? 'neg' : 'pos'}">${r === '' ? 'sem dados' : signed(pct, Number(r))}</b>`; };
     cs.forEach((c) => (c.onclick = (e) => { e.stopPropagation(); show(c); })); cs.length && show(cs[cs.length - 1]); }
-  $('#mchip') && ($('#mchip').onclick = (e) => { e.stopPropagation(); const L = (DB.apLog || []).filter((x) => x.date.slice(0, 7) === ym()), apR = L.reduce((t, x) => t + apBRL(x), 0);
-    toast(`${MONTHS[new Date().getMonth()]}: ${signed(CV, mChg)} desde o fim de ${MONTHS[(new Date().getMonth() + 11) % 12].toLowerCase()}${L.length ? ` · inclui ${apR < 0 ? 'retirada' : 'aporte'} de ${CV(Math.abs(apR))}` : ''}${mRealV !== null ? ` · sem aportes ${signed(CV, mRealV)}` : ''}`, 6000); });
+  $('#mchip') && ($('#mchip').onclick = (e) => { e.stopPropagation();   // the month so far, as a small sheet: result of the investments first, then how it adds up
+    // everything in your base currency, each value at its own rate, so the rows always add up: result = change − new money
+    const L = (DB.apLog || []).filter((x) => x.date.slice(0, 7) === ym()), mN = MONTHS[new Date().getMonth()], pN = MONTHS[(new Date().getMonth() + 11) % 12].toLowerCase();
+    const FB = (v) => (BASE() === 'GBP' ? gbp(v, 0) : brl(v, 0)), apB = prevM && apNowGBP !== null && apNowGBP !== undefined ? apMonthB(ym(), DB.prices.gbpbrl, apNowGBP) : 0;
+    const chgB = prevM ? nowB - prevB : 0, res = mRealV, cl = (v) => (Math.abs(v) < 0.5 ? '' : v < 0 ? 'neg' : 'pos');
+    const row = (lab, val, cls = '', sub = '') => `<div class="sim-row"><span class="gll">${lab}${sub ? `<small>${sub}</small>` : ''}</span><b class="money ${cls}">${val}</b><span></span></div>`;
+    openSheet(`<div class="sim"><div class="sim-h"><h3 style="margin:0">${mN}</h3><span class="gll">desde o fim de ${pN}${BASE() === 'GBP' ? ' · em £' : ''}</span></div>
+      ${res !== null ? `<div class="sim-hero"><span class="gll">Resultado dos investimentos</span><b class="money ${cl(res)}">${signed(FB, res)}</b><span class="sim-d ${cl(res)}">${mReal !== null ? signed(pctS, mReal) : ''}</span></div>` : ''}
+      <div class="sim-out">
+        ${row(`Patrimônio no fim de ${pN}`, prevM ? FB(prevB) : '—')}
+        ${row('Patrimônio agora', FB(nowB))}
+        ${row('Variação no mês', signed(FB, chgB), cl(chgB))}
+        ${row(apB < 0 ? 'Retiradas no mês' : 'Dinheiro novo (aportes)', FB(Math.abs(apB)), '', L.length ? `${L.length} ${L.length === 1 ? 'registro' : 'registros'}` : '')}
+      </div>
+      ${res !== null ? `<p class="small muted" style="margin:10px 0 0">Resultado = variação no mês ${apB < 0 ? '+ retiradas' : '− dinheiro novo'}: o quanto os seus investimentos ganharam ou perderam sozinhos, já com o câmbio.</p>` : ''}
+      <button class="btn block" style="margin-top:14px" onclick="closeSheet()">Fechar</button></div>`);
+  });
   $('#k-perf').onclick = () => {
     if (!prevM) return;
     const from = { v: prevM.pat, c: prevM.cat || null }, D = DB.daily || [], base = [...D].filter((x) => x.d < ym() + '-01').pop();
     const fromB = base && base.c && (new Date(ym() + '-01') - new Date(base.d)) / 864e5 <= 7 ? { v: base.v, c: base.c } : from;
-    const B = growthBreak(fromB, { v: P.total, c: catNow(P) }, num(apNowGBP) * num(DB.prices.gbpbrl), divNow, mLoc);
+    const B = growthBreak(fromB, { v: P.total, c: catNow(P) }, num(apNowGBP) * num(DB.prices.gbpbrl), divNow, mLoc, mReal);
     openSheet(breakHtml(B, MONTHS[new Date().getMonth()] + ' até agora', 'desde ' + ymLong(prevM.month) + ' · ao vivo').replace('<button class="btn block" onclick="closeSheet()"', yearTable() + '<button class="btn block" onclick="closeSheet()"'));
   };
 }
@@ -2208,13 +2233,16 @@ function monthCard(m) {
       ${st(h.aporteGBP < 0 ? 'Retirada' : 'Aporte', h.aporteGBP === null || h.aporteGBP === undefined ? '—' : `${gbp(Math.abs(h.aporteGBP))}${ap ? ' <small>' + brl(Math.abs(ap)) + '</small>' : ''}`)}
       ${st('Dividendos', brl(divTotal(h), 2) + (nLog ? ` <small>${nLog}×</small>` : ''))}
       ${st('Câmbio', h.fx ? '£1 = R$ ' + nf2.format(h.fx) : '—')}
+      ${h.auto && h.savedAt && h.savedAt.slice(0, 10) < m + '-' + String(daysInM(m)).padStart(2, '0') ? st('Fechado com <small>último dia em que o app foi aberto no mês</small>', 'valores de ' + dmy(h.savedAt.slice(0, 10))) : ''}
       ${h.note ? st('Nota', esc(h.note)) : ''}
     </div>
     ${prev && typeof prev.pat === 'number' && typeof h.pat === 'number' && ap !== null ? '<button class="btn block" id="mc-why" style="margin-top:14px">Por que subiu ou caiu?</button>' : ''}
-    <div class="ask-b" style="margin-top:8px"><button class="btn" onclick="closeSheet()">Fechar</button><button class="btn primary" id="mc-edit">Editar mês</button></div></div>`, (el) => { $('#mc-edit', el).onclick = () => { closeSheet(); editMonth(m); };
-    $('#mc-why', el) && ($('#mc-why', el).onclick = () => openSheet(breakHtml(growthBreak({ v: prev.pat, c: prev.cat }, { v: h.pat, c: h.cat }, ap, divTotal(h), h.live ? liveLocal(portfolio()) : localMonth(m)), ymLong(m), 'vs ' + ymLong(prev.month)))); });
+    ${DB.history.some((x) => x.month === m) ? '<div class="ask-b" style="margin-top:8px"><button class="btn" onclick="closeSheet()">Fechar</button><button class="btn primary" id="mc-edit">Editar mês</button></div>'
+      : `<p class="small muted" style="margin:12px 2px 0">Este mês está ao vivo e fecha sozinho no dia 1º. Aportes e dividendos você lança em Registrar.</p><button class="btn block" onclick="closeSheet()" style="margin-top:8px">Fechar</button>`}</div>`, (el) => { $('#mc-edit', el) && ($('#mc-edit', el).onclick = () => { closeSheet(); editMonth(m); });
+    $('#mc-why', el) && ($('#mc-why', el).onclick = () => openSheet(breakHtml(growthBreak({ v: prev.pat, c: prev.cat }, { v: h.pat, c: h.cat }, ap, divTotal(h), h.live ? liveLocal(portfolio()) : localMonth(m), r), ymLong(m), 'vs ' + ymLong(prev.month)))); });
 }
 function editMonth(m) {
+  if (m && !DB.history.some((x) => x.month === m)) return;   // the live month isn't saved yet: nothing to edit
   const h = m ? DB.history.find((x) => x.month === m) : { month: ym(), pat: null, aporteGBP: null, divFII: null, divAcoes: null, divStocks: null, fx: null, note: '' };
   const f = (label, k, v) => `<div class="field"><label>${label}</label><input data-e="${k}" inputmode="decimal" value="${v ?? ''}"></div>`;
   openSheet(`<h3>${m ? ymLong(m) : 'Novo mês'}</h3>
@@ -2251,8 +2279,10 @@ function vDividendos() {
   const last12 = Array.from({ length: 12 }, (_, i) => monthDiv(ymAdd(ym(), -i))).reduce((a, b) => a + b, 0);
   // this year vs the same months of last year
   const ty = Array.from({ length: 12 }, (_, i) => cell(thisY, i)), ly = Array.from({ length: 12 }, (_, i) => cell(lastY, i));
-  const upTo = Math.max(0, ...ty.map((v, i) => (v > 0 ? i + 1 : 0))), tySum = ty.slice(0, upTo).reduce((a, b) => a + b, 0), lySum = ly.slice(0, upTo).reduce((a, b) => a + b, 0);
-  const vs = lySum ? tySum / lySum - 1 : null, best = ty.reduce((b2, v, i) => (v > ty[b2] ? i : b2), 0), bMax = Math.max(1, ...ty, ...ly);
+  const upTo = Math.max(0, ...ty.map((v, i) => (v > 0 ? i + 1 : 0))), tySum = ty.slice(0, upTo).reduce((a, b) => a + b, 0);
+  // vs last year and the average: finished months only, so a few days of this month never face a whole month of last year
+  const cmpTo = Math.min(upTo, new Date().getMonth()), tyC = ty.slice(0, cmpTo).reduce((a, b) => a + b, 0), lySum = ly.slice(0, cmpTo).reduce((a, b) => a + b, 0);
+  const vs = cmpTo && lySum ? tyC / lySum - 1 : null, best = ty.reduce((b2, v, i) => (v > ty[b2] ? i : b2), 0), bMax = Math.max(1, ...ty, ...ly);
   // ranking by ticker
   let rk = 'mes'; try { rk = localStorage.getItem('rumo.rk') || 'mes'; } catch {}
   const from = rk === 'mes' ? ym() + '-01' : rk === '12m' ? ymAdd(ym(), -11) + '-01' : '0000';
@@ -2264,9 +2294,9 @@ function vDividendos() {
   const nextV = (Math.floor(life / step) + 1) * step, mWin = [...mile.map((x) => ({ v: x.v, d: ymLabel(x.m), ok: true })), { v: nextV, d: 'faltam ' + nf0.format(Math.ceil(nextV - life)), ok: false }];
   $('#view').innerHTML = `<div class="gwrap dv">
    <div data-k="ano" class="gl">
-     <div class="glh"><span class="gll">${thisY} até ${upTo ? MONTHS[upTo - 1].toLowerCase() : '–'}</span>${vs !== null ? `<span class="dchip ${vs < 0 ? 'neg' : 'pos'}">${vs < 0 ? '▼' : '▲'} ${pct(Math.abs(vs))} vs ${lastY}</span>` : ''}</div>
+     <div class="glh"><span class="gll">${thisY} até ${upTo ? MONTHS[upTo - 1].toLowerCase() : '–'}</span>${vs !== null ? `<span class="dchip ${vs < 0 ? 'neg' : 'pos'}">${vs < 0 ? '▼' : '▲'} ${pct(Math.abs(vs))} vs ${lastY}${cmpTo < upTo ? ` <small>jan–${MON3[cmpTo - 1].toLowerCase()}</small>` : ''}</span>` : ''}</div>
      <div class="gtot money dv-big">${brl(tySum)}</div>
-     <div class="gll">média <span class="money">${brl(upTo ? tySum / upTo : 0)}</span>/mês${ty[best] ? ` · melhor: ${MONTHS[best].toLowerCase()}` : ''}</div>
+     <div class="gll">média <span class="money">${brl(cmpTo ? tyC / cmpTo : upTo ? tySum / upTo : 0)}</span>/mês${ty[best] ? ` · melhor: ${MONTHS[best].toLowerCase()}` : ''}</div>
      <div class="dvb2">${ty.map((v, i) => `<div class="c${i === new Date().getMonth() ? ' cur' : ''}" data-dm="${i}"><div class="bx"><i class="ly" style="height:${(ly[i] / bMax) * 100}%"></i><i class="ty" style="height:${(v / bMax) * 100}%"></i></div><span>${'JFMAMJJASOND'[i]}</span></div>`).join('')}</div>
      <div class="dvleg"><span><i class="ty"></i>${thisY}</span><span><i class="ly"></i>${lastY}</span><span id="dv-sel"></span></div>
    </div>
@@ -2296,12 +2326,12 @@ function vDividendos() {
      ${tblOpen ? (() => {   // one year at a time: a bar per month, with a tick at the same month of the year before
        const y = yrs.includes(DYEAR) ? DYEAR : yrs[yrs.length - 1], yi = yrs.indexOf(y), py = yi > 0 ? yrs[yi - 1] : null;
        const val = (yy, i) => (`${yy}-${String(i + 1).padStart(2, '0')}` > ym() ? null : cell(yy, i));
-       const vs = MONTHS.map((_, i) => val(y, i)), ps = MONTHS.map((_, i) => (py ? cell(py, i) : 0)), done = vs.filter((v) => v !== null).length;
-       const t = vs.reduce((a, b) => a + (b || 0), 0), pt = ps.slice(0, done).reduce((a, b) => a + b, 0), n = vs.filter((v) => v > 0).length;
-       const g = py && pt ? t / pt - 1 : null, mx = Math.max(1, ...vs.map((v) => v || 0), ...ps), bi = vs.reduce((b2, v, i) => ((v || 0) > (vs[b2] || 0) ? i : b2), 0);
+       const vs = MONTHS.map((_, i) => val(y, i)), ps = MONTHS.map((_, i) => (py ? cell(py, i) : 0)), done = y === thisY ? new Date().getMonth() : vs.filter((v) => v !== null).length;   // this year: finished months only
+       const t = vs.reduce((a, b) => a + (b || 0), 0), tc = vs.slice(0, done).reduce((a, b) => a + (b || 0), 0), pt = ps.slice(0, done).reduce((a, b) => a + b, 0), n = vs.filter((v) => v > 0).length, nc = vs.slice(0, done).filter((v) => v > 0).length;
+       const g = py && pt && done ? tc / pt - 1 : null, mx = Math.max(1, ...vs.map((v) => v || 0), ...ps), bi = vs.reduce((b2, v, i) => ((v || 0) > (vs[b2] || 0) ? i : b2), 0);
        return `<div class="hy dv-rk dyc" style="margin-top:10px">${[...yrs].reverse().map((x) => `<button class="${x === y ? 'on' : ''}" data-dy="${x}">${x}</button>`).join('')}</div>
-       <div class="dyt"><span class="money">${brl(t)}</span>${g !== null ? `<small class="${g < 0 ? 'neg' : 'pos'}">${g < 0 ? '▼' : '▲'} ${pct(Math.abs(g))} vs ${py}${done < 12 ? ' (mesmos meses)' : ''}</small>` : ''}</div>
-       <div class="dys"><span><b class="money">${n ? brl(t / n) : '—'}</b>média/mês</span><span><b>${t ? MON3[bi] : '—'}</b>melhor mês</span><span><b>${n}</b>${n === 1 ? 'mês com dividendo' : 'meses com dividendo'}</span></div>
+       <div class="dyt"><span class="money">${brl(t)}</span>${g !== null ? `<small class="${g < 0 ? 'neg' : 'pos'}">${g < 0 ? '▼' : '▲'} ${pct(Math.abs(g))} vs ${py}${done < 12 ? ` (jan–${MON3[done - 1].toLowerCase()})` : ''}</small>` : ''}</div>
+       <div class="dys"><span><b class="money">${nc ? brl(tc / nc) : n ? brl(t / n) : '—'}</b>média/mês</span><span><b>${t ? MON3[bi] : '—'}</b>melhor mês</span><span><b>${n}</b>${n === 1 ? 'mês com dividendo' : 'meses com dividendo'}</span></div>
        ${MONTHS.map((_, i) => `<div class="dym"><span class="gll">${MON3[i]}</span><div class="dyb">${vs[i] ? `<i style="width:${(vs[i] / mx) * 100}%"></i>` : ''}${ps[i] ? `<s style="width:${(ps[i] / mx) * 100}%"></s>` : ''}</div><span class="money">${vs[i] === null ? '—' : vs[i] ? brl(vs[i]) : '0'}</span></div>`).join('')}
        ${py ? `<div class="dyl"><span><i></i>${y}</span><span><s></s>${py}</span></div>` : ''}`; })() : ''}
    </div>
@@ -2369,7 +2399,7 @@ function vCripto() {
     ${!CLOG_ALL && log.length > 10 ? `<button class="gbtn2" id="c-all">Ver todos (${log.length})</button>` : ''}
   </div></div>`;
   wireSeg();
-  $('#c-sim') && ($('#c-sim').onclick = () => simSheet());
+  $('#c-sim') && ($('#c-sim').onclick = () => simSheet('btc'));
   $('#c-all') && ($('#c-all').onclick = () => { CLOG_ALL = true; const y = scrollY; render(); scrollTo(0, y); });
   $$('#view [data-coin]').forEach((el) => (el.onclick = () => coinSheet(el.dataset.coin)));
   $('#c-add').onclick = (e) => { e.preventDefault(); location.hash = '#atualizar'; setTimeout(() => whatHappened(), 350); };
@@ -2377,7 +2407,7 @@ function vCripto() {
 }
 let DYEAR = null;   // Dividendos → Por ano: the year being shown (this session)
 let CLOG_ALL = false;   // crypto log: last 10 until you tap Ver todos (this session)
-// Lucro total: every asset and coin with an average price, against what it cost (the line under the Painel chart)
+// Lucro na carteira (was "Lucro total"): every asset and coin with an average price, against what it cost (the line under the Painel chart)
 function lifePL(cs = cryptoSummary()) {
   let cost = 0, pl = 0; for (const k of ['acoes', 'fiis', 'stocks']) for (const r of assetRows(k)) if (r.cost !== null) { cost += r.cost; pl += r.pl; }
   const u = num(DB.prices.usdbrl); if (cs.plTot) { cost += cs.plTot.cost * u; pl += cs.plTot.pl * u; }
@@ -2397,12 +2427,30 @@ function simCalc(o) {
     return { total: P.total, v: { ...P.v }, btc: btc ? btc.units * num(DB.prices.BTC) * num(DB.prices.usdbrl) : 0, btcUnits: btc ? btc.units : 0, pl: L.pl, plPct: L.cost ? L.pl / L.cost : null, meta: num(DB.settings.meta) ? P.total / num(DB.settings.meta) : null };
   } finally { DB.prices = realP; DB.assets = realA; }
 }
-function simSheet() {   // for now: Bitcoin price only (simCalc can also move whole classes and the dollar/pound)
+// "Onde investir": split new money so the classes get as close to the Alocação alvo as they can, without selling anything.
+// v = today's value of each class in R$ (Caixa left out, like the Painel), x = new money in R$. Classes that would still be
+// above their target get nothing; the rest end up at their targets relative to each other. The parts add up to x exactly.
+function splitNew(v, t, x) {
+  let S = CLASSES.map((c) => c.k).filter((k) => num(t[k]) > 0), out = {};
+  for (;;) {
+    const N = S.reduce((a, k) => a + num(v[k]), 0) + x, T = S.reduce((a, k) => a + num(t[k]), 0);
+    out = {}; for (const k of S) out[k] = (num(t[k]) / T) * N - num(v[k]);
+    const neg = S.filter((k) => out[k] < 0); if (!neg.length || !S.length) break;
+    S = S.filter((k) => out[k] >= 0);
+  }
+  return CLASSES.reduce((o, c) => ((o[c.k] = out[c.k] > 0 ? out[c.k] : 0), o), {});
+}
+let SIMTAB = 'btc';   // "E se…?": the tab last used (this session)
+function simSheet(tab) {   // two tools, one at a time: Bitcoin price (what if) and Onde investir (split new money). Nothing is saved.
+  if (tab) SIMTAB = tab;
   const p = DB.prices, base = simCalc({});
   openSheet(`<div class="sim"><div class="sim-h"><h3 style="margin:0">E se…?</h3><span class="sim-tag">simulação · nada é salvo</span></div>
-    <div class="field sim-btc"><label>Preço do Bitcoin (US$)<small>hoje ${usd(p.BTC, 0)}</small></label><input id="sim-btc" class="pt" inputmode="decimal" placeholder="${fmtN(p.BTC, 0)}"></div>
-    <div class="sim-out" id="sim-out"></div>
-    <div class="ps-acts" style="margin-top:12px"><button class="btn" id="sim-reset">Voltar a hoje</button><button class="btn primary" id="sim-close">Fechar</button></div></div>`);
+    <div class="sim-tabs" id="sim-tabs"><button data-t="btc">Bitcoin</button><button data-t="inv">Onde investir</button></div>
+    <div id="tab-btc"><div class="field sim-btc"><label>Preço do Bitcoin (US$)<small>hoje ${usd(p.BTC, 0)}</small></label><input id="sim-btc" class="pt" inputmode="decimal" placeholder="${fmtN(p.BTC, 0)}"></div>
+      <div class="sim-out" id="sim-out"></div></div>
+    <div id="tab-inv"><div class="field sim-btc"><label>Quanto vou investir<span class="sim-cur sim-cur-s" id="inv-cur"></span></label><input id="sim-inv" class="pt" inputmode="decimal" placeholder="0"></div>
+      <div id="sim-split"></div></div>
+    <div class="ps-acts" style="margin-top:12px"><button class="btn" id="sim-reset"></button><button class="btn primary" id="sim-close">Fechar</button></div></div>`);
   const el = $('#sheet'), bi = $('#sim-btc', el); liveFormat(bi);
   let cur = viewCur();   // shown in R$, £ or US$ at today's live rates (same as the Painel ⇄)
   const M = (v, d = 0) => (cur === 'GBP' ? gbp(v / (num(p.gbpbrl) || 1), d) : cur === 'USD' ? usd(v / (num(p.usdbrl) || 1), d) : brl(v, d));
@@ -2414,13 +2462,37 @@ function simSheet() {   // for now: Bitcoin price only (simCalc can also move wh
     $('#sim-out', el).innerHTML = `<div class="sim-hero"><div class="sim-hh"><span class="gll">Patrimônio</span><span class="sim-cur">${[['BRL', 'R$'], ['GBP', '£'], ['USD', 'US$']].map(([k, l]) => `<button data-cur="${k}" class="${k === cur ? 'on' : ''}">${l}</button>`).join('')}</span></div><b class="money">${M(r.total)}</b>
       <span class="sim-d ${Math.abs(d) < 0.5 ? '' : d < 0 ? 'neg' : 'pos'}">${Math.abs(d) < 0.5 ? 'igual a hoje' : signed((x) => M(x), d)}${r.meta !== null ? ` <span class="gll">· ${pct(r.meta)} da meta</span>` : ''}</span></div>`
       + row('Seu Bitcoin', r.btc, base.btc)
-      + (r.plPct !== null ? row('Lucro total', r.pl, base.pl, signed(pct, r.plPct), true) : '');
-    $$('.sim-cur button', el).forEach((b) => (b.onclick = () => { cur = b.dataset.cur; draw(); }));
+      + (r.plPct !== null ? row('Lucro na carteira', r.pl, base.pl, signed(pct, r.plPct), true) : '');
+    $$('#sim-out .sim-cur button', el).forEach((b) => (b.onclick = () => { cur = b.dataset.cur; draw(); }));
   };
+  // Onde investir: today's real values and the saved Alocação alvo (splitNew); only shows numbers
+  const ii = $('#sim-inv', el), t = DB.settings.targets, tsum = CLASSES.reduce((a, c) => a + num(t[c.k]), 0); liveFormat(ii);
+  const DOT = { fiis: 'var(--g-c1)', crypto: 'var(--g-c2)', rf: 'var(--g-c3)', acoes: 'var(--g-c4)', stocks: 'var(--g-c5)' };
+  let icur = 'GBP';
+  const rate = (c) => (c === 'GBP' ? num(p.gbpbrl) : 1) || 1, IM = (vBRL) => (icur === 'GBP' ? gbp(vBRL / rate('GBP'), 0) : brl(vBRL, 0));
+  const p1 = (x) => (x * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+  const drawSplit = () => {
+    $('#inv-cur', el).innerHTML = [['GBP', '£'], ['BRL', 'R$']].map(([k, l]) => `<button data-c="${k}" class="${k === icur ? 'on' : ''}">${l}</button>`).join('');
+    $$('#inv-cur button', el).forEach((b) => (b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); const x = parsePT(ii.value); if (x > 0 && b.dataset.c !== icur) ii.value = fmtN((x * rate(icur)) / rate(b.dataset.c), 0); icur = b.dataset.c; drawSplit(); }));
+    const x = (parsePT(ii.value) || 0) * rate(icur), inv = CLASSES.reduce((a, c) => a + num(base.v[c.k]), 0), sp = splitNew(base.v, t, x);
+    const allSame = CLASSES.every((c) => Math.abs(num(t[c.k]) - num(t[CLASSES[0].k])) < 1e-9);
+    const alvo = `sua Alocação alvo${allSame ? ` (${(num(t[CLASSES[0].k]) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% cada)` : ''}`;
+    const note = Math.abs(tsum - 1) > 1e-6 ? '<div class="sim-note neg">Sua Alocação alvo não soma 100%. Ajuste em Ajustes.</div>'
+      : `<div class="sim-note">O dinheiro vai primeiro para o que está mais longe da ${alvo}. Nada é vendido.</div>`;
+    if (!(x > 0)) { $('#sim-split', el).innerHTML = note; return; }
+    const get = CLASSES.filter((c) => sp[c.k] > 0.5), none = CLASSES.filter((c) => !(sp[c.k] > 0.5));
+    $('#sim-split', el).innerHTML = `<div class="sim-ih">Coloque em</div>`
+      + get.map((c) => `<div class="sim-sp"><span class="gdot" style="background:${DOT[c.k]}"></span><span class="sim-spn">${c.n}<small>${p1(num(base.v[c.k]) / (inv || 1))} → ${p1((num(base.v[c.k]) + sp[c.k]) / (inv + x))}</small></span><b class="money">${IM(sp[c.k])}</b></div>`).join('')
+      + (none.length ? `<div class="sim-none">Nada desta vez: ${none.map((c) => c.n).join(', ')}</div>` : '') + note;
+  };
+  const show = () => { $$('#sim-tabs button', el).forEach((b) => b.classList.toggle('on', b.dataset.t === SIMTAB));
+    $('#tab-btc', el).hidden = SIMTAB !== 'btc'; $('#tab-inv', el).hidden = SIMTAB !== 'inv'; $('#sim-reset', el).textContent = SIMTAB === 'btc' ? 'Voltar a hoje' : 'Limpar'; };
+  $$('#sim-tabs button', el).forEach((b) => (b.onclick = () => { SIMTAB = b.dataset.t; show(); }));
+  ii.addEventListener('input', drawSplit);
   bi.addEventListener('input', draw);
-  $('#sim-reset', el).onclick = () => { bi.value = ''; draw(); };
+  $('#sim-reset', el).onclick = () => { if (SIMTAB === 'btc') { bi.value = ''; draw(); } else { ii.value = ''; drawSplit(); } };
   $('#sim-close', el).onclick = closeSheet;
-  draw();
+  show(); draw(); drawSplit();
 }
 function viewCur() { try { const c = localStorage.getItem('rumo.cur'); return c === 'GBP' || c === 'USD' ? c : 'BRL'; } catch { return 'BRL'; } }
 function CM(vBRL, dec = 2) { const c = viewCur(); return c === 'GBP' ? gbp(vBRL / (DB.prices.gbpbrl || 1), dec) : c === 'USD' ? usd(vBRL / (DB.prices.usdbrl || 1), dec) : brl(vBRL, dec); }
@@ -2729,9 +2801,9 @@ async function exportExcel() {
   const dRows = [['Mês', ...yrs.map(Number)], ...MONTHS.map((m, i) => [m, ...yrs.map((y) => cell(y, i))]), ['Total', ...yrs.map((y) => MONTHS.reduce((a, _, i) => a + (cell(y, i) || 0), 0))]];
   add('Dividendos', dRows, [12, ...yrs.map(() => 11)], Object.fromEntries(yrs.map((_, i) => [i + 1, '#,##0.00'])));
   { const BF = BASE() === 'GBP' ? GB : BR;   // how every month was measured, to double-check in a spreadsheet
-    add('Cálculos', [['Mês', 'Método', `Início (${BSYM()})`, `Fim (${BSYM()})`, `Aportes − retiradas (${BSYM()})`, `Ganho (${BSYM()})`, 'Resultado', 'Sem câmbio', 'Fórmula'],
-      ...R.months.map((m) => [md(m.month), m.method || '', m.start ?? null, m.end ?? null, m.aporte, m.gain, m.r, m.rl ?? null, m.daily ? 'Π(1 + (diaᵢ − diaᵢ₋₁ − aportesᵢ) ÷ diaᵢ₋₁) − 1' : '(fim − início − aportes) ÷ (início + ½ × aportes)'])],
-      [10, 34, 14, 14, 18, 14, 11, 11, 44], { 0: 'mmm/yyyy', 2: BF, 3: BF, 4: BF, 5: BF, 6: PC, 7: PC }); }
+    add('Cálculos', [['Mês', 'Método', `Início (${BSYM()})`, `Fim (${BSYM()})`, `Aportes − retiradas (${BSYM()})`, `Aportes ponderados pelos dias (${BSYM()})`, `Ganho (${BSYM()})`, 'Resultado', 'Sem câmbio', 'Fórmula'],
+      ...R.months.map((m) => [md(m.month), m.method || '', m.start ?? null, m.end ?? null, m.aporte, m.w ?? null, m.gain, m.r, m.rl ?? null, m.daily ? 'Π(1 + (diaᵢ − diaᵢ₋₁ − aportesᵢ) ÷ diaᵢ₋₁) − 1' : '(fim − início − aportes) ÷ (início + aportes ponderados)'])],
+      [10, 34, 14, 14, 18, 20, 14, 11, 11, 44], { 0: 'mmm/yyyy', 2: BF, 3: BF, 4: BF, 5: BF, 6: BF, 7: PC, 8: PC }); }
   add('Rentabilidade', [['Ano', 'Meses medidos', `Aportes (${BSYM()})`, `Ganho sem aportes (${BSYM()})`, `Retorno em ${BSYM()} (com câmbio)`], ...R.years.map((y) => [Number(y.year), y.n, y.aporte, y.gain, y.r])], [8, 14, 14, 22, 22], { 2: BASE() === 'GBP' ? GB : BR, 3: BASE() === 'GBP' ? GB : BR, 4: PC });
   add('Carteira hoje', [['Classe', 'Valor (R$)', '% atual', 'Meta %'], ...P.alloc.map((a) => [a.n, a.v, a.cur, a.tgt]), ['Caixa', DB.balances.caixa, null, null], ['Total', P.total, null, null], [],
     ['Preços usados', 'Valor'], ['GBP/BRL', DB.prices.gbpbrl], ['USD/BRL', DB.prices.usdbrl], ...COINS.map((c) => [c.k + ' (US$)', DB.prices[c.k]]), ['Atualizados em', DB.prices.updatedAt ? new Date(DB.prices.updatedAt) : null]],
@@ -3072,7 +3144,7 @@ const studyOn = () => !!DB && (DB.settings.study ?? PREVIEW);
     const apG = apOf(ym(), DB.draft.month === ym() ? DB.draft.aporteGBP : null);
     if (!prevM || apG === null || apG === undefined) return { P, prevM };
     const prevB = inB(prevM.pat, prevM.fx), nowB = inB(P.total, DB.prices.gbpbrl), C = apMonthB(ym(), DB.prices.gbpbrl, apG), gain = nowB - prevB - C;
-    return { P, prevM, prevB, nowB, C, gain, r: gain / (prevB + 0.5 * C) };
+    const W = apWeightB(ym(), DB.prices.gbpbrl, apG); return { P, prevM, prevB, nowB, C, W, gain, r: gain / (prevB + W) };
   };
 
   const X = {
@@ -3089,17 +3161,17 @@ const studyOn = () => !!DB && (DB.settings.study ?? PREVIEW);
       const m = month(); if (!m.prevM) return;
       sheet('No mês (this month)',
         'What your investments did this month, with aportes and withdrawals left out. Same number as Desempenho and the current month in Histórico.',
-        box('gain = value now − value at end of last month − aportes this month') + box('% = gain ÷ (value at end of last month + ½ × aportes)'),
-        m.gain !== undefined ? step('End of ' + ymLong(m.prevM.month).toLowerCase(), B$(m.prevB)) + step('Value now', B$(m.nowB)) + step('Total changed', S(B$, m.nowB - m.prevB)) + (m.C < 0 ? step('Withdrawn this month <small>(added back — you spent it, it wasn\'t lost)</small>', '+' + B$(-m.C)) : m.C > 0 ? step('Aportes this month <small>(taken out — new money isn\'t a gain)</small>', '−' + B$(m.C)) : step('Aportes this month', B$(0))) + step('Gain', S(B$, m.gain)) + step('Result', S(P2, m.r)) : step('Aportes this month', 'not filled in — shown as the plain change'),
-        'Each aporte counts at the exchange rate of its own day. Money moved between your own accounts (Mover) is not an aporte, so it never shows up here.');
+        box('gain = value now − value at end of last month − aportes this month') + box('% = gain ÷ (value at end of last month + Σ aporte × days invested ÷ days so far)'),
+        m.gain !== undefined ? step('End of ' + ymLong(m.prevM.month).toLowerCase(), B$(m.prevB)) + step('Value now', B$(m.nowB)) + step('Total changed', S(B$, m.nowB - m.prevB)) + (m.C < 0 ? step('Withdrawn this month <small>(added back — you spent it, it wasn\'t lost)</small>', '+' + B$(-m.C)) : m.C > 0 ? step('Aportes this month <small>(taken out — new money isn\'t a gain)</small>', '−' + B$(m.C)) : step('Aportes this month', B$(0))) + step('Gain', S(B$, m.gain)) + step('Aportes, weighted by their days', B$(m.W)) + step('Result', S(P2, m.r)) : step('Aportes this month', 'not filled in — shown as the plain change'),
+        'Each aporte counts at the exchange rate of its own day, and for the days it was invested (one on the 24th of a 30-day month counts 6/30). Money moved between your own accounts (Mover) is not an aporte, so it never shows up here.');
     },
     life() {
       let cost = 0, pl = 0; const rows = [];
       for (const [k, n] of [['acoes', 'Ações'], ['fiis', 'FIIs'], ['stocks', 'Stocks']]) { let c = 0, p = 0; for (const r of assetRows(k)) if (r.cost !== null) { c += r.cost; p += r.pl; } cost += c; pl += p; if (c) rows.push(step(n, `${S(R2, p)} <small>of ${R2(c)} paid</small>`)); }
       const cs = cryptoSummary(), u = num(DB.prices.usdbrl); if (cs.plTot) { cost += cs.plTot.cost * u; pl += cs.plTot.pl * u; rows.push(step('Cripto', `${S(R2, cs.plTot.pl * u)} <small>of ${R2(cs.plTot.cost * u)} paid</small>`)); }
-      sheet('Lucro total',
+      sheet('Lucro na carteira',
         'Everything you hold today that has an average price, compared with what it cost you. Like the profit/loss in your broker, but for all brokers together.',
-        box('per asset: (price now − average price) × quantity') + box('Lucro total % = Σ profit ÷ Σ cost'),
+        box('per asset: (price now − average price) × quantity') + box('Lucro na carteira % = Σ profit ÷ Σ cost'),
         rows.join('') + step('Total', `${S(R2, pl)} · ${S(P2, cost ? pl / cost : 0)}`),
         'Left out: Renda fixa and Caixa (no purchase price), assets with no average price, the BTC starting balance, dividends received and gains from past sales. Price only: the cost is converted at today\'s rate.');
     },
@@ -3121,7 +3193,7 @@ const studyOn = () => !!DB && (DB.settings.study ?? PREVIEW);
       const R = returnsData(), y = String(new Date().getFullYear()), M = R.months.filter((m) => m.month.startsWith(y));
       let f = 1; const rows = M.map((m) => { f *= 1 + m.r; return step(ymLong(m.month), S(P2, m.r)); });
       sheet('Year result (' + y + ')', 'The months of this year chained together — each month\'s result compounds on the one before. Months without aportes filled in can\'t be measured and are skipped.',
-        box('year = (1 + month₁) × (1 + month₂) × … − 1') + box('each month = (end − start − aportes) ÷ (start + ½ × aportes)'),
+        box('year = (1 + month₁) × (1 + month₂) × … − 1') + box('each month = (end − start − aportes) ÷ (start + aportes weighted by their days)'),
         rows.join('') + step('Chained', S(P2, f - 1)), `Measured in ${BSYM()} with the exchange rate included. "Sem câmbio" (smaller line) shows the same months as if the pound and dollar had not moved.`);
     },
     semcambio() {
@@ -3142,15 +3214,15 @@ const studyOn = () => !!DB && (DB.settings.study ?? PREVIEW);
       const m = el.closest('[data-m]')?.dataset.m; if (!m) return; const HL = histLive(), i = HL.findIndex((h) => h.month === m), h = HL[i], a = HL[i - 1];
       const rm = returnsData().months.find((x) => x.month === m); if (!rm || !a) return;
       const pa = inB(a.pat, a.fx), pb = inB(h.pat, h.fx);
-      sheet(ymLong(m) + (h.live ? ' (so far)' : ''), rm.daily ? 'This month is measured day by day: each day\'s change, minus that day\'s aportes, chained together (the most exact method).' : (h.live ? 'This month so far: from the end of last month to now. ' : 'Measured from the saved month-end values. ') + 'New money is assumed to have arrived mid-month, so it counts half.',
-        rm.daily ? box('month = Π (1 + (dayᵢ − dayᵢ₋₁ − aportesᵢ) ÷ dayᵢ₋₁) − 1') : box('month = (end − start − aportes) ÷ (start + ½ × aportes)'),
-        step('Start (end of ' + ymLong(a.month).toLowerCase() + ')', B$(pa)) + step(h.live ? 'Now' : 'End of month', B$(pb)) + step('Aportes', B$(rm.aporte)) + step('Gain', S(B$, rm.gain)) + step('Result', S(P2, rm.r)) + (rm.rl !== null && rm.rl !== undefined ? step('Sem câmbio', S(P2, rm.rl)) : ''),
+      sheet(ymLong(m) + (h.live ? ' (so far)' : ''), rm.daily ? 'This month is measured day by day: each day\'s change, minus that day\'s aportes, chained together (the most exact method).' : (h.live ? 'This month so far: from the end of last month to now. ' : 'Measured from the saved month-end values. ') + 'Each aporte counts for the days it was invested; a total typed by hand counts half.',
+        rm.daily ? box('month = Π (1 + (dayᵢ − dayᵢ₋₁ − aportesᵢ) ÷ dayᵢ₋₁) − 1') : box('month = (end − start − aportes) ÷ (start + Σ aporte × days invested ÷ days)'),
+        step('Start (end of ' + ymLong(a.month).toLowerCase() + ')', B$(pa)) + step(h.live ? 'Now' : 'End of month', B$(pb)) + step('Aportes', B$(rm.aporte)) + (rm.w !== undefined ? step('Aportes, weighted by their days', B$(rm.w)) : '') + step('Gain', S(B$, rm.gain)) + step('Result', S(P2, rm.r)) + (rm.rl !== null && rm.rl !== undefined ? step('Sem câmbio', S(P2, rm.rl)) : ''),
         'Aportes in pounds count at the rate of their own day.');
     },
     divYoY() {
-      const y = String(new Date().getFullYear()), m = new Date().getMonth() + 1, sum = (yy) => DB.history.filter((h) => h.month.startsWith(yy) && Number(h.month.slice(5)) <= m).reduce((t, h) => t + divTotal(h), 0);
+      const y = String(new Date().getFullYear()), m = new Date().getMonth(), sum = (yy) => DB.history.filter((h) => h.month.startsWith(yy) && Number(h.month.slice(5)) <= m).reduce((t, h) => t + divTotal(h), 0);   // finished months only
       const a = sum(y), b = sum(String(Number(y) - 1));
-      sheet('Dividends vs last year', 'This year\'s dividends so far against the same months of last year — a fair comparison even before December.', box('change = dividends Jan→this month (this year) ÷ same months last year − 1'),
+      sheet('Dividends vs last year', 'This year\'s dividends in the months already finished, against the same months of last year — so a few days of this month never face a whole month of last year.', box('change = dividends Jan→last month (this year) ÷ same months last year − 1'),
         step(y + ' so far', R2(a)) + step(Number(y) - 1 + ' same months', R2(b)) + step('Change', b ? S(P2, a / b - 1) : '—'), 'Each payment keeps its value in R$ on the day it was paid (pound payments at that day\'s rate).');
     },
     cwHero(el) {
