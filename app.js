@@ -4,7 +4,7 @@
 'use strict';
 
 const APP_ID = 'rumo-ao-milhao';
-const APP_VERSION = '11.0';
+const APP_VERSION = '11.1';
 document.addEventListener('touchstart', () => {}, { passive: true }); // lets iPhone show the pressed state
 const K_META = 'rumo.meta.v1';   // { salt }
 const K_DATA = 'rumo.data.v1';   // { iv, ct }  (encrypted app data)
@@ -2900,18 +2900,24 @@ function evAll() {
 }
 function whatHappened() {
   const all = DB.evLog || [], L = [...all].filter(evRecent).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 3);
-  const it = (k, t, s) => `<button class="ev-btn" data-ev="${k}"><b>${t}</b><small>${s}</small></button>`;
+  // design only: the same nine options as before, as tiles in two groups; each opens the same form
+  const I = (p) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const IC = {
+    buy: '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M3 4h2l2.4 11h11.2L21 7H6.2"/>',
+    sell: '<path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8" r="1.3"/>',
+    div: '<circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.2c-.6-.8-1.6-1.2-2.6-1.2-1.4 0-2.5.8-2.5 1.9 0 2.6 5.3 1.4 5.3 4.1 0 1.1-1.2 2-2.7 2-1.1 0-2.1-.5-2.7-1.3M12 6.5V8M12 16v1.5"/>',
+    gift: '<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8C10.5 5 7 4.5 7 6.8 7 8 9 8 12 8c3 0 5 0 5-1.2C17 4.5 13.5 5 12 8"/>',
+    new: '<rect x="3" y="6.5" width="18" height="11" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+    int: '<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.2"/><circle cx="17" cy="17" r="2.2"/>',
+    move: '<path d="M4 8h15l-3.5-3.5M20 16H5l3.5 3.5"/>',
+    spend: '<path d="M7 17 17 7M9 7h8v8"/>',
+    fix: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>' };
+  const it = (k, t, wide) => `<button class="ev-tile${wide ? ' wide' : ''}" data-ev="${k}">${I(IC[k])}<span>${t}</span></button>`;
   openSheet(`<h3>O que aconteceu?</h3>
-    <div class="ev-list">
-      ${it('new', 'Recebi dinheiro novo', 'salário, economias — entrou dinheiro de fora')}
-      ${it('buy', 'Comprei um investimento', 'ação, FII, Trading 212 ou cripto')}
-      ${it('sell', 'Vendi um investimento', 'e para onde foi o dinheiro')}
-      ${it('gift', 'Recebi cripto grátis', 'staking, recompensas — moedas sem custo')}
-      ${it('div', 'Recebi dividendo', 'de uma ação, FII ou da Trading 212')}
-      ${it('int', 'Rendeu juros', 'renda fixa ou caixa cresceu sozinho')}
-      ${it('spend', 'Gastei / tirei dinheiro', 'conta paga, compra — saiu do patrimônio')}
-      ${it('move', 'Passei dinheiro entre contas', 'ex.: Caixa → Renda fixa, T212 → Coinbase')}
-      ${it('fix', 'Corrigir um ativo', 'ajustar quantidade ou preço médio para bater com a corretora')}
+    <div class="ev-g">Investimentos</div>
+    <div class="ev-grid">${it('buy', 'Comprei')}${it('sell', 'Vendi')}${it('div', 'Dividendo')}${it('gift', 'Cripto grátis')}</div>
+    <div class="ev-g">Dinheiro</div>
+    <div class="ev-grid">${it('new', 'Dinheiro novo')}${it('int', 'Rendeu juros')}${it('move', 'Entre contas')}${it('spend', 'Gastei / tirei')}${it('fix', 'Corrigir um ativo', true)}
     </div>
     ${L.length ? `<div class="ps-h">Últimos registros</div><div class="ps-card">${L.map(evRow).join('')}</div>` : ''}
     ${all.length ? `<div class="ev-alt" style="margin:10px 0 0"><a href="#" id="ev-all">Ver todos os registros (${all.length})</a></div>` : ''}
