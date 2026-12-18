@@ -1105,3 +1105,15 @@ body.glassy .top, body.glassy .top.small{padding-top:calc(var(--safe-t) + 30px)}
 .ev-tile svg{color:var(--g-acc2)} .ev-tile.wide{grid-column:1/-1; flex-direction:row; align-items:center; gap:12px}
 html:not(.dark) .ev-tile{border-color:rgba(0,0,0,.08); background:rgba(0,0,0,.03)}
 .ev-tile:active{transform:scale(.98)}
+
+/* Registrar tab, option A (design only) */
+.au-sum{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; padding:14px 16px}
+.au-s{display:flex; flex-direction:column; align-items:flex-start; gap:2px; background:none; border:0; padding:0; color:var(--g-ink); font:inherit; text-align:left; min-width:0}
+.au-s small{font-size:12px; color:var(--g-mut)} .au-s b{font-size:16.5px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap}
+.au-s a{font-size:12px; color:var(--g-acc2)}
+.au-ult{padding:4px 16px} .au-ult .ev-row:first-child{border-top:0}
+.au-fold{padding:0 16px} .au-fh{display:flex; justify-content:space-between; align-items:center; width:100%; background:none; border:0; color:var(--g-ink); font:inherit; text-align:left; padding:14px 0; cursor:pointer}
+.au-fh b{display:block; font-size:14.5px; font-weight:500} .au-fh small{display:block; font-size:12px; color:var(--g-mut); margin-top:2px}
+.au-fold .au-fc{transition:transform .2s} .au-fold.open .au-fc{transform:rotate(90deg)}
+.au-fold .au-auto{border-top:1px solid var(--g-bd); padding:12px 0 14px; margin-top:6px}
+.au-fold .au-bal:last-child{padding-bottom:12px}
