@@ -4,7 +4,7 @@
 'use strict';
 
 const APP_ID = 'rumo-ao-milhao';
-const APP_VERSION = '11.2';
+const APP_VERSION = '11.3';
 document.addEventListener('touchstart', () => {}, { passive: true }); // lets iPhone show the pressed state
 const K_META = 'rumo.meta.v1';   // { salt }
 const K_DATA = 'rumo.data.v1';   // { iv, ct }  (encrypted app data)
@@ -1703,7 +1703,7 @@ const LAYOUT = {
   painel_top: { t: 'Painel · cartões que deslizam', it: [['pat', 'Patrimônio'], ['rumo', 'Rumo a R$ 1 milhão'], ['cripto', 'Cripto']] },
   painel: { t: 'Painel · abaixo dos cartões', it: [['onde', 'Onde está'], ['div', 'Dividendos'], ['perf', 'Desempenho']] },
   atualizar: { t: 'Registrar', it: [['mes', 'Resumo do mês'], ['act', 'Registrar'], ['ult', 'Últimos registros'], ['saldos', 'Saldos e preços']] },
-  dividendos: { t: 'Dividendos', it: [['ano', 'Este ano'], ['add', 'Dividendo recebido'], ['vida', 'Na vida'], ['quem', 'Quem mais paga'], ['ultimos', 'Últimos pagamentos'], ['tabela', 'Tabela por ano']] },
+  dividendos: { t: 'Dividendos', it: [['tabela', 'Por ano'], ['vida', 'Na vida'], ['quem', 'Quem mais paga'], ['ultimos', 'Últimos pagamentos']] },
 };
 const PAGE_SECS = { painel: ['painel_top', 'painel'], atualizar: ['atualizar'], dividendos: ['dividendos'] };
 function layoutOf(key) { const def = LAYOUT[key].it.map((x) => x[0]), saved = (DB.settings.layout || {})[key] || []; return [...saved.filter((k) => def.includes(k)), ...def.filter((k) => !saved.includes(k))]; }
@@ -2188,32 +2188,31 @@ function vHistorico() {
   const mx = Math.max(0.01, ...M.map((h) => { const r = rByM[h.month]; return r ? Math.abs(r.r) : 0; }));
   const yRows = () => { const yr = years.map((y) => { const Yy = rByY[y], r = Yy ? Yy.r : null, lm = [...H].reverse().find((h) => h.month.startsWith(y) && typeof h.pat === 'number'), n = H.filter((h) => h.month.startsWith(y)).length; return { y, r, lm, n }; }), m2 = Math.max(0.01, ...yr.map((x) => Math.abs(x.r || 0)));
     return yr.map(({ y, r, lm, n }) => `<div class="hm click" data-y="${y}"><div class="hm-l"><b>${y}</b><small>${n} ${n === 1 ? 'mês' : 'meses'}</small></div>
-      <div class="hm-b">${r !== null ? `<i class="${r < 0 ? 'neg' : 'pos'}" style="width:${Math.max(4, (Math.abs(r) / m2) * 100).toFixed(0)}%"></i>` : ''}</div>
-      <div class="hm-r"><b class="money">${lm ? F(cv(lm.pat, lm)) : '–'}</b><small class="${r === null ? '' : r < 0 ? 'neg' : 'pos'}">${r !== null ? signed(pct, r) : '—'}</small></div><span class="gch">›</span></div>`).join(''); };
+      <b class="money hm-v">${lm ? F(cv(lm.pat, lm)) : '–'}</b><b class="hm-p ${r === null ? '' : r < 0 ? 'neg' : 'pos'}">${r !== null ? signed(pct, r) : '—'}</b><span class="gch">›</span></div>`).join(''); };
   const rows = ALL ? yRows() : [...M].reverse().map((h) => { const rm = rByM[h.month], r = rm ? rm.r : null, w = r === null ? 0 : Math.max(4, (Math.abs(r) / mx) * 100);
-    return `<div class="hm click" data-m="${h.month}"><div class="hm-l"><b>${MONTHS[Number(h.month.slice(5)) - 1]}</b><small>${h.live ? '<span class="hlive">até hoje</span> · ' : ''}${h.aporteGBP ? (h.aporteGBP < 0 ? 'retirada ' : 'aporte ') + F(Math.abs(apC(h))) : h.aporteGBP === 0 ? 'sem aporte' : 'aporte não informado'}</small></div>
-      <div class="hm-b">${r !== null ? `<i class="${r < 0 ? 'neg' : 'pos'}" style="width:${w.toFixed(0)}%"></i>` : ''}</div>
-      <div class="hm-r"><b class="money">${typeof h.pat === 'number' ? F(cv(h.pat, h)) : '–'}</b><small class="${r === null ? '' : r < 0 ? 'neg' : 'pos'}">${r !== null ? signed(pct, r) : '—'}</small></div><span class="gch">›</span></div>`; }).join('');
+    return `<div class="hm click" data-m="${h.month}"><div class="hm-l"><b>${MONTHS[Number(h.month.slice(5)) - 1]}</b>${h.live ? '<small><span class="hlive">até hoje</span></small>' : ''}</div>
+      <b class="money hm-v">${typeof h.pat === 'number' ? F(cv(h.pat, h)) : '–'}</b><b class="hm-p ${r === null ? '' : r < 0 ? 'neg' : 'pos'}">${r !== null ? signed(pct, r) : '—'}</b><span class="gch">›</span></div>`; }).join('');
   $('#view').innerHTML = `<div class="gwrap hi">
-   <div class="gl">
-     <div class="glh"><span class="gll">${lastP?.live ? 'Patrimônio hoje' : 'Patrimônio no fim de ' + (lastP ? ymLong(lastP.month).toLowerCase() : '')}</span><button class="gswap" id="h-swap" aria-label="Trocar moeda"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg> ${sym}</button></div>
-     <div class="gtot money" style="font-size:30px">${lastP ? F(cv(lastP.pat, lastP)) : '–'}</div>
-     ${(() => { const y1 = lastP && pts.find((h) => h.month === ymAdd(lastP.month, -12)); if (!y1) return ''; const d = cv(lastP.pat, lastP) - cv(y1.pat, y1);
-       return `<div class="gll" style="margin-top:4px"><span class="${d < 0 ? 'neg' : 'pos'}">${signed(F, d)}</span> desde ${ymLong(y1.month).toLowerCase()}, contando os aportes</div>`; })()}
-   </div>
    ${years.length ? `<div class="hy"><button data-y="all" class="hall ${ALL ? 'on' : ''}">Tudo</button>${years.map((y) => `<button data-y="${y}" class="${y === sel ? 'on' : ''}">${y}</button>`).join('')}</div>
    <div class="gl">
+     <div class="glh hsum-h"><span class="gll">${ALL ? (firstP ? 'Desde ' + ymLabel(firstP.month) : 'Tudo') : sel}</span><button class="gswap" id="h-swap" aria-label="Trocar moeda"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg> ${sym}</button></div>
      <div class="hsum">
        <div class="click" id="h-rend"><div class="gll">Rendimento${ALL ? '' : ' ' + sel} <svg class="hinfo" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5.5M12 7.6v.1"/></svg></div><b class="${ro === null ? '' : ro < 0 ? 'neg' : 'pos'}">${ro !== null ? signed(pct, ro) : '—'}</b>${Y && M.length && Y.n < M.filter((h) => typeof h.pat === 'number').length - (ALL ? 1 : 0) ? `<small class="hmeas">${Y.n} de ${M.filter((h) => typeof h.pat === 'number').length - (ALL ? 1 : 0)} meses</small>` : ''}</div>
        <div><div class="gll">Aportes</div><b class="money">${F(ap)}</b></div>
        <div><div class="gll">Dividendos</div><b class="money">${F(dv)}</b></div>
      </div>
+     ${(() => {   // design only: the same results as the rows below, drawn as bars (up = gold, down = red)
+       const cols = ALL ? [...years].reverse().map((y) => ({ k: y, l: "'" + y.slice(2), r: rByY[y] ? rByY[y].r : null, live: false, y: true }))
+         : MONTHS.map((n, i) => { const m = sel + '-' + String(i + 1).padStart(2, '0'), rm = rByM[m], h = H.find((x) => x.month === m); return { k: m, l: n[0], r: rm ? rm.r : null, live: !!h?.live, has: !!h }; });
+       const mxb = Math.max(0.001, ...cols.map((c) => Math.abs(c.r || 0)));
+       return `<div class="hbars" style="grid-template-columns:repeat(${cols.length},minmax(0,1fr))">${cols.map((c) => `<button class="hbw${c.live ? ' live' : ''}" ${c.y ? `data-y="${c.k}"` : c.has ? `data-m="${c.k}"` : 'disabled'} aria-label="${c.k}"><span class="hbu">${c.r > 0 ? `<i class="pos" style="height:${Math.max(4, (c.r / mxb) * 100).toFixed(0)}%"></i>` : ''}</span><span class="hbd">${c.r < 0 ? `<i class="neg" style="height:${Math.max(4, (-c.r / mxb) * 100).toFixed(0)}%"></i>` : ''}</span><small>${c.l}</small></button>`).join('')}</div>`; })()}
      <div class="hpop" id="h-pop" hidden>Rendimento = só o resultado dos investimentos, sem aportes, medido em ${BSYM()} (com o câmbio).${chg !== null ? `<br>O patrimônio total ${chg < 0 ? 'caiu' : 'subiu'} <span class="money">${F(Math.abs(chg))}</span> ${ALL ? 'desde ' + ymLabel(firstP.month) : 'no ano'}, contando os aportes.` : ''}</div>
    </div>
    <div class="gl hlist">${rows}</div>` : '<div class="gl"><div class="gll">Nenhum mês salvo ainda. O app salva cada mês sozinho no dia 1º.</div></div>'}
   </div>`;
   { const on = $('#view .hy .on'), bar = $('#view .hy'); if (on && bar) bar.scrollLeft = on.offsetLeft - bar.clientWidth / 2 + on.offsetWidth / 2; }   // keep the chosen year in view
   $$('#view .hy button').forEach((b) => (b.onclick = () => { try { localStorage.setItem('rumo.hsel', b.dataset.y); } catch {} render(); }));
+  $$('#view .hbw[data-m], #view .hbw[data-y]').forEach((el) => (el.onclick = () => { if (el.dataset.y) { try { localStorage.setItem('rumo.hsel', el.dataset.y); } catch {} render(); window.scrollTo(0, 0); } else monthCard(el.dataset.m); }));
   $$('#view .hm').forEach((el) => (el.onclick = () => { if (el.dataset.y) { try { localStorage.setItem('rumo.hsel', el.dataset.y); } catch {} render(); window.scrollTo(0, 0); } else monthCard(el.dataset.m); }));
   { const pop = $('#h-pop'), t = $('#h-rend'); if (pop && t) { t.onclick = (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; }; pop.onclick = () => { pop.hidden = true; }; } }
   $('#h-swap') && ($('#h-swap').onclick = () => { const nx = { BRL: 'GBP', GBP: 'USD', USD: 'BRL' }[hc]; try { localStorage.setItem('rumo.cur', nx); } catch {} render(); });
@@ -2293,19 +2292,9 @@ function vDividendos() {
   const rank = Object.entries(byT).sort((a, b) => b[1] - a[1]), rMax = rank[0]?.[1] || 1;
   const rankRow = ([t, v], n) => `<div class="rk"><em>${n + 1}</em><b>${esc(t)}</b><div class="rkb"><i style="width:${(v / rMax) * 100}%"></i></div><span class="money">${brl(v, 2)}</span></div>`;
   const ld = lastDiv();
-  let tblOpen = false; try { tblOpen = localStorage.getItem('rumo.dtbl') === '1'; } catch {}
+  const tblOpen = true;   // Por ano is the main card now: always open
   const nextV = (Math.floor(life / step) + 1) * step, mWin = [...mile.map((x) => ({ v: x.v, d: ymLabel(x.m), ok: true })), { v: nextV, d: 'faltam ' + nf0.format(Math.ceil(nextV - life)), ok: false }];
   $('#view').innerHTML = `<div class="gwrap dv">
-   <div data-k="ano" class="gl">
-     <div class="glh"><span class="gll">${thisY} até ${upTo ? MONTHS[upTo - 1].toLowerCase() : '–'}</span>${vs !== null ? `<span class="dchip ${vs < 0 ? 'neg' : 'pos'}">${vs < 0 ? '▼' : '▲'} ${pct(Math.abs(vs))} vs ${lastY}${cmpTo < upTo ? ` <small>jan–${MON3[cmpTo - 1].toLowerCase()}</small>` : ''}</span>` : ''}</div>
-     <div class="gtot money dv-big">${brl(tySum)}</div>
-     <div class="gll">média <span class="money">${brl(cmpTo ? tyC / cmpTo : upTo ? tySum / upTo : 0)}</span>/mês${ty[best] ? ` · melhor: ${MONTHS[best].toLowerCase()}` : ''}</div>
-     <div class="dvb2">${ty.map((v, i) => `<div class="c${i === new Date().getMonth() ? ' cur' : ''}" data-dm="${i}"><div class="bx"><i class="ly" style="height:${(ly[i] / bMax) * 100}%"></i><i class="ty" style="height:${(v / bMax) * 100}%"></i></div><span>${'JFMAMJJASOND'[i]}</span></div>`).join('')}</div>
-     <div class="dvleg"><span><i class="ty"></i>${thisY}</span><span><i class="ly"></i>${lastY}</span><span id="dv-sel"></span></div>
-   </div>
-
-   <button data-k="add" class="gl dv-add" id="dv-add"><i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></i><div><b>Dividendo recebido</b><small>${ld ? `último: ${dmy(ld.date)} · ${divLabel(ld)}${ld.ticker ? ' · ' + esc(ld.ticker) : ''}` : 'lance cada pagamento quando cair'}</small></div></button>
-
    <div data-k="vida" class="gl">
      <div class="glh"><span class="gll">Na vida</span><span class="gll">12 meses: <span class="money">${brl(last12)}</span></span></div>
      <div class="gk money" style="font-size:24px">${brl(life)}</div>
@@ -2319,13 +2308,12 @@ function vDividendos() {
      ${rank.length ? rank.slice(0, 5).map(rankRow).join('') + (rank.length > 5 ? `<button class="gbtn2" id="rk-all">Ver todos (${rank.length})</button>` : '') : '<div class="gll" style="padding:8px 0">Nenhum dividendo neste período.</div>'}
    </div>
 
-   <div data-k="ultimos" class="gl dvl">
-     <div class="glh"><span class="gll">Últimos pagamentos</span></div>
-     ${divLogList(5)}${(DB.divLog || []).length > 5 ? `<button class="gbtn2" id="dv-all">Ver todos (${DB.divLog.length})</button>` : ''}
+   <div data-k="ultimos" class="gl">
+     <div class="au-row click" id="dv-all" style="border:0;padding:2px 0"><span>Últimos pagamentos</span><span class="gll">${(DB.divLog || []).length || ''}</span><span class="gch">›</span></div>
    </div>
 
    <div data-k="tabela" class="gl">
-     <div class="au-row click" id="tbl-tog" style="border:0;padding:2px 0"><span>Por ano <small class="gll">${yrs[0]}–${yrs[yrs.length - 1]}</small></span><span class="gch">${tblOpen ? '⌄' : '›'}</span></div>
+     <div class="au-row" style="border:0;padding:2px 0"><span>Por ano <small class="gll">${yrs[0]}–${yrs[yrs.length - 1]}</small></span></div>
      ${tblOpen ? (() => {   // one year at a time: a bar per month, with a tick at the same month of the year before
        const y = yrs.includes(DYEAR) ? DYEAR : yrs[yrs.length - 1], yi = yrs.indexOf(y), py = yi > 0 ? yrs[yi - 1] : null;
        const val = (yy, i) => (`${yy}-${String(i + 1).padStart(2, '0')}` > ym() ? null : cell(yy, i));
@@ -2339,15 +2327,12 @@ function vDividendos() {
        ${py ? `<div class="dyl"><span><i></i>${y}</span><span><s></s>${py}</span></div>` : ''}`; })() : ''}
    </div>
   </div>`;
-  { const sel = $('#dv-sel'), show = (i) => { $$('.dvb2 .c').forEach((c) => c.classList.toggle('sel', Number(c.dataset.dm) === i)); sel.innerHTML = `${MONTHS[i]}: <b class="money">${brl(ty[i])}</b>${ly[i] ? ` <span class="money">· ${brl(ly[i])}</span>` : ''}`; };
-    $$('.dvb2 .c').forEach((c) => (c.onclick = () => show(Number(c.dataset.dm)))); show(Math.max(0, upTo - 1)); }
   $$('#view [data-dy]').forEach((b) => (b.onclick = () => { DYEAR = b.dataset.dy; const y0 = scrollY; render(); scrollTo(0, y0); }));
   requestAnimationFrame(() => { const dm = $('#dmrow'); if (dm) dm.scrollLeft = dm.scrollWidth; });   // newest at the right; swipe for older ones
-  $('#dv-add').onclick = () => editDiv(null); wireDivList();
+  wireDivList();
   $$('#view [data-rk]').forEach((b) => (b.onclick = () => { try { localStorage.setItem('rumo.rk', b.dataset.rk); } catch {} render(); }));
-  $('#tbl-tog').onclick = () => { try { localStorage.setItem('rumo.dtbl', tblOpen ? '0' : '1'); } catch {} render(); };
   $('#rk-all') && ($('#rk-all').onclick = () => openSheet(`<h3>Quem mais paga</h3>${rank.map(rankRow).join('')}<button class="btn block" onclick="closeSheet()" style="margin-top:10px">Fechar</button>`));
-  $('#dv-all') && ($('#dv-all').onclick = () => openSheet(`<h3>Todos os dividendos</h3>${divLogList(100000)}<button class="btn block" onclick="closeSheet()" style="margin-top:10px">Fechar</button>`, (el) => $$('[data-div]', el).forEach((x) => (x.onclick = () => editDiv(x.dataset.div)))));
+  $('#dv-all') && ($('#dv-all').onclick = () => openSheet(`<h3>Últimos pagamentos</h3>${(DB.divLog || []).length ? divLogList(100000) : '<p class="small muted">Nenhum pagamento registrado ainda. Use Registrar → Dividendo.</p>'}<button class="btn block" onclick="closeSheet()" style="margin-top:10px">Fechar</button>`, (el) => $$('[data-div]', el).forEach((x) => (x.onclick = () => editDiv(x.dataset.div)))));
 }
 
 /* ----- Cripto ----- */

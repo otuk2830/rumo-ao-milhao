@@ -1117,3 +1117,18 @@ html:not(.dark) .ev-tile{border-color:rgba(0,0,0,.08); background:rgba(0,0,0,.03
 .au-fold .au-fc{transition:transform .2s} .au-fold.open .au-fc{transform:rotate(90deg)}
 .au-fold .au-auto{border-top:1px solid var(--g-bd); padding:12px 0 14px; margin-top:6px}
 .au-fold .au-bal:last-child{padding-bottom:12px}
+
+/* Histórico, simpler (design only) */
+.hsum-h{margin-bottom:8px}
+.hi .hm{grid-template-columns:minmax(0,1fr) auto 70px 10px; gap:10px}
+.hm-v{font-size:14px; font-weight:500; color:var(--g-mut); font-variant-numeric:tabular-nums; white-space:nowrap}
+.hm-p{font-size:15px; font-weight:600; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap}
+html.priv .hm-v{filter:blur(9px)}
+.hbars{display:grid; gap:4px; margin:14px 0 2px}
+.hbw{display:grid; grid-template-rows:34px 34px auto; background:none; border:0; padding:0; font:inherit; color:var(--g-mut); cursor:pointer; position:relative}
+.hbw:disabled{cursor:default; opacity:.55}
+.hbw::after{content:""; position:absolute; left:-2px; right:-2px; top:34px; border-top:1px solid var(--g-bd)}
+.hbu{display:flex; align-items:flex-end} .hbd{display:flex; align-items:flex-start}
+.hbw i{display:block; width:100%; max-width:28px; margin:0 auto; border-radius:3px} .hbw i.pos{background:linear-gradient(0deg,var(--g-acc2),var(--g-acc1))} .hbw i.neg{background:var(--red)}
+.hbw.live i{opacity:.5}
+.hbw small{font-size:11px; text-align:center; margin-top:4px}
