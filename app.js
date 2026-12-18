@@ -4,7 +4,7 @@
 'use strict';
 
 const APP_ID = 'rumo-ao-milhao';
-const APP_VERSION = '11.3';
+const APP_VERSION = '11.4';
 document.addEventListener('touchstart', () => {}, { passive: true }); // lets iPhone show the pressed state
 const K_META = 'rumo.meta.v1';   // { salt }
 const K_DATA = 'rumo.data.v1';   // { iv, ct }  (encrypted app data)
@@ -1811,11 +1811,11 @@ function vPainel() {
   const R0 = 44, C0 = 2 * Math.PI * R0;
   const DO = '1';
   const divM = `<div class="gll">${lastD ? `${nLogM.length} ${nLogM.length === 1 ? 'pagamento' : 'pagamentos'} · último ${dmy(lastD.date)}` : 'nenhum ainda'}</div>`;
-  const divCard = `<div class="gl click gdiv" onclick="location.hash='#dividendos'">
-     <div class="glh"><span class="gll">Dividendos de ${MONTHS[new Date().getMonth()].toLowerCase()}</span><span class="gch">›</span></div>
-     <div class="gtot money" style="font-size:36px;margin:4px 0 2px">${CV(divNow)}</div>${divM}
-     <div class="gdiv2"><div><div class="gll">${st.year}</div><div class="gk money">${CV(st.divYear + (DB.draft.month === ym() && !DB.history.some((h) => h.month === ym()) ? divNow : 0))}</div></div>
-       <div><div class="gll">Na vida</div><div class="gk money">${CV(st.divLife)}</div><div class="gbar"><i style="width:${(divProg * 100).toFixed(1)}%"></i></div><div class="gll" style="margin-top:4px;font-size:11.5px">faltam ${brl(nextDiv - st.divLife)} p/ ${nf0.format(nextDiv / 1000)} mil</div></div></div></div>`;
+  const divCard = `<div class="gl click gdivr" onclick="location.hash='#dividendos'">
+     <span class="gll">Dividendos</span>
+     <span class="gdr-v"><b class="money">${CV(divNow)}</b><small>${MONTHS[new Date().getMonth()].toLowerCase()}</small></span>
+     <span class="gdr-v"><b class="money">${CV(st.divYear + (DB.draft.month === ym() && !DB.history.some((h) => h.month === ym()) ? divNow : 0))}</b><small>${st.year}</small></span>
+     <span class="gch">›</span></div>`;
   const divLine = `<a class="gdline click" onclick="location.hash='#dividendos'"><span class="money">${CV(divNow)}</span> em dividendos em ${MONTHS[new Date().getMonth()].toLowerCase()} ›</a>`;
   const divTiles = `<div class="gtwo">
      <div class="gl click" onclick="location.hash='#dividendos'"><div class="gll">Dividendos ${MONTHS[new Date().getMonth()].toLowerCase()}</div><div class="gk money">${CV(divNow)}</div><div class="gll">${lastD ? `${nLogM.length} ${nLogM.length === 1 ? 'pagamento' : 'pagamentos'}` : 'nenhum ainda'}</div></div>
@@ -1885,7 +1885,7 @@ function vPainel() {
          ${Ry ? `<div class="pv ${Ry.r < 0 ? 'neg' : 'pos'}">${signed(pct, Ry.r)}</div><div class="gll">${Ry.n} ${Ry.n === 1 ? 'mês' : 'meses'}</div>`
            : '<div class="pv">–</div><div class="gll">começa com os aportes</div>'}</div>
      </div>
-     ${bars}<div class="pb3sel" id="pb3sel"></div>
+     <a class="gperf-lk" id="k-hist">Mês a mês no Histórico <span class="gch">›</span></a>
    </div>
 
   </div>`;
@@ -1917,6 +1917,7 @@ function vPainel() {
   $('.dchip') && ($('.dchip').onclick = (e) => { e.stopPropagation(); todaySheet(CV); });
   { const sel = $('#pb3sel'), cs = $$('.pb3 .c'), show = (c) => { cs.forEach((x) => x.classList.toggle('sel', x === c)); const r = c.dataset.br; sel.innerHTML = `${ymLong(c.dataset.bm)}${c.dataset.bm === ym() ? ' · em andamento' : ''} <b class="${r === '' ? '' : Number(r) < 0 ? 'neg' : 'pos'}">${r === '' ? 'sem dados' : signed(pct, Number(r))}</b>`; };
     cs.forEach((c) => (c.onclick = (e) => { e.stopPropagation(); show(c); })); cs.length && show(cs[cs.length - 1]); }
+  $('#k-hist') && ($('#k-hist').onclick = (e) => { e.preventDefault(); e.stopPropagation(); location.hash = '#historico'; });
   $('#mchip') && ($('#mchip').onclick = (e) => { e.stopPropagation();   // the month so far, as a small sheet: result of the investments first, then how it adds up
     // everything in your base currency, each value at its own rate, so the rows always add up: result = change − new money
     const L = (DB.apLog || []).filter((x) => x.date.slice(0, 7) === ym()), mN = MONTHS[new Date().getMonth()], pN = MONTHS[(new Date().getMonth() + 11) % 12].toLowerCase();
