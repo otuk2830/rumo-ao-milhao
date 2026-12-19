@@ -1137,3 +1137,30 @@ html.priv .hm-v{filter:blur(9px)}
 .gdivr{display:grid; grid-template-columns:1fr auto auto 10px; align-items:center; gap:16px; padding:14px 18px}
 .gdr-v{display:flex; flex-direction:column; align-items:flex-end} .gdr-v b{font-size:16px; font-weight:500; font-variant-numeric:tabular-nums; white-space:nowrap} .gdr-v small{font-size:11.5px; color:var(--g-mut)}
 .gperf-lk{display:flex; justify-content:space-between; align-items:center; margin-top:12px; padding-top:12px; border-top:1px solid var(--g-bd); font-size:13.5px; color:var(--g-acc2); cursor:pointer}
+
+/* ===== Painel redesign (Dec 2026) — design only ===== */
+/* Painel */
+.prng{display:flex; gap:6px; margin:8px 0 2px} .prng button{flex:1; background:none; border:1px solid var(--g-bd); color:var(--g-mut); border-radius:999px; padding:5px 0; font:inherit; font-size:12.5px; cursor:pointer}
+.prng button.on{background:var(--g-acc2); border-color:var(--g-acc2); color:#141414; font-weight:600}
+.spark-e{font-size:12px; color:var(--g-mut); padding:22px 0; text-align:center}
+.gtabs{display:flex; justify-content:center; gap:6px; height:auto; margin:2px 0 0} .gtabs i{display:inline-flex; align-items:center; width:auto; height:26px; line-height:1; padding:0 11px; border-radius:999px; font-style:normal; font-size:12px; color:var(--g-mut); background:none; border:1px solid var(--g-bd)}
+.gtabs i.on{width:auto; background:var(--g-card); color:var(--g-ink); border-color:var(--g-acc2)}
+.gtwo2{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+.gt2{padding:14px 16px} .gt2v{font-size:22px; font-weight:600; margin:6px 0 4px; font-variant-numeric:tabular-nums; white-space:nowrap} .gt2l{font-size:12.5px; color:var(--g-acc2)} .gt2s{font-size:12px; color:var(--g-mut)}
+.gdon{display:flex; align-items:center; gap:16px; margin-top:8px} .gdon svg{flex:none}
+.gdon-n{font-size:20px; font-weight:600; fill:var(--g-ink)} .gdon-l{font-size:8.5px; fill:var(--g-mut)}
+.gdon-leg{flex:1; min-width:0; display:flex; flex-direction:column; gap:7px}
+.gdon-leg > div{display:grid; grid-template-columns:auto 1fr auto; align-items:center; column-gap:8px; font-size:14px}
+.gdon-leg b{font-weight:500; font-variant-numeric:tabular-nums} .gdon-leg small{grid-column:2/4; font-size:11px; color:var(--g-mut); margin-top:-3px}
+.gdon-leg small:empty{display:none}
+.aloc-sh .grow{padding:10px 0}
+/* Painel fits one screen */
+.gpage{scroll-snap-align:start}
+.gtwo2 .gt2{padding:11px 14px} .gtwo2 .gt2v{font-size:20px; margin:3px 0 2px}
+.gdon{gap:14px; margin-top:4px}
+.gdon-leg{gap:3px}
+.gdon-leg > div{grid-template-columns:auto 1fr auto auto; font-size:13.5px; min-height:22px}
+.gdon-leg small{grid-column:auto; margin:0 6px 0 0; font-size:11px}
+.gdon-leg b{min-width:46px; text-align:right}
+.gdon-leg small:empty{display:block}
+html:not(.dark) .gtabs i.on{background:var(--g-card); color:var(--g-ink); border-color:var(--g-acct)}
