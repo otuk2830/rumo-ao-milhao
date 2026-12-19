@@ -1226,3 +1226,8 @@ html.dark .gbtn, html.dark .sheet .btn.primary, html.dark .gtry button.on{backgr
 .ev-ic{border-radius:12px; width:40px; height:40px; background:var(--g-hi); color:var(--g-acc2)} .ev-ic.pos{color:var(--green)} .ev-ic.neg{color:var(--red)}
 .ev-t b{display:block; font-weight:600; font-size:14.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis} .ev-t small{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .ev-amt{flex:none; font-weight:600; font-size:14.5px; font-variant-numeric:tabular-nums; color:var(--g-ink)} .ev-amt.pos{color:var(--green)} .ev-amt.neg{color:var(--red)}
+
+/* iOS home-screen bug: on a page that can't scroll at all (the Painel since 11.6), iOS puts the bottom bar ~59 pt too high
+   until you scroll. Every page is now at least 1 px taller than the screen, as all pages were before 11.6 — so the Painel
+   still looks like it doesn't scroll, but iOS keeps the bar in place. */
+html{min-height:calc(100vh + 1px)}

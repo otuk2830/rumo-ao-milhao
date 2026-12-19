@@ -4,7 +4,28 @@
 'use strict';
 
 const APP_ID = 'rumo-ao-milhao';
-const APP_VERSION = '11.9';
+const APP_VERSION = '11.10';
+// Screen check (temporary, for the bottom-bar bug): records the phone's screen measurements while the app opens and on the
+// first scrolls, so we can see what iOS reports. Only sizes and times — no data. Ajustes → Diagnóstico da tela.
+const VHD = { t0: performance.now(), log: [], n: 0 };
+function vhSnap(tag) {
+  try {
+    if (VHD.log.length >= 60) return; const pr = document.createElement('div'); pr.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)';
+    (document.body || document.documentElement).appendChild(pr); const cs = getComputedStyle(pr), st = parseFloat(cs.paddingTop) || 0, sb = parseFloat(cs.paddingBottom) || 0; pr.remove();
+    const nav = document.querySelector('nav.tabs'), nr = nav && getComputedStyle(nav).display !== 'none' && nav.getBoundingClientRect().height ? nav.getBoundingClientRect() : null, vv = window.visualViewport;
+    VHD.log.push(`${Math.round(performance.now() - VHD.t0)}ms ${tag}: iH=${innerHeight} vv=${vv ? Math.round(vv.height) + '/' + Math.round(vv.offsetTop) : '-'} cH=${document.documentElement.clientHeight} scr=${screen.width}x${screen.height} safe=${st}/${sb} sa=${matchMedia('(display-mode: standalone)').matches ? 1 : 0}${navigator.standalone ? 'n' : ''} nav=${nr ? Math.round(nr.top) + '-' + Math.round(nr.bottom) : '-'} y=${Math.round(scrollY)} dH=${document.documentElement.scrollHeight}`);
+    localStorage.setItem('rumo.vhd', JSON.stringify(VHD.log));
+  } catch (e) {}
+}
+try { const old = localStorage.getItem('rumo.vhd'); if (old) localStorage.setItem('rumo.vhd.prev', old); } catch (e) {}
+vhSnap('start');
+document.addEventListener('DOMContentLoaded', () => vhSnap('dom'));
+addEventListener('load', () => { vhSnap('load'); setTimeout(() => vhSnap('load+1s'), 1000); });
+addEventListener('resize', () => vhSnap('resize'));
+window.visualViewport && visualViewport.addEventListener('resize', () => vhSnap('vv-resize'));
+addEventListener('scroll', () => { if (VHD.n < 3) { VHD.n++; vhSnap('scroll' + VHD.n); setTimeout(() => vhSnap('scroll' + VHD.n + '+0.5s'), 500); } }, { passive: true });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) vhSnap('back-to-app'); });
+
 document.addEventListener('touchstart', () => {}, { passive: true }); // lets iPhone show the pressed state
 const K_META = 'rumo.meta.v1';   // { salt }
 const K_DATA = 'rumo.data.v1';   // { iv, ct }  (encrypted app data)
@@ -1090,30 +1111,8 @@ async function autoCloseMonth() {
   const e2 = DB.history.find((x) => x.month === m);
   toast(`✓ ${ymLong(m)} fechado sozinho com os valores de ${dmy(last.d)}${e2.aporteGBP === null || e2.aporteGBP === undefined ? ' — informe o aporte do mês em Histórico' : ''}`, 6000);
 }
-// iOS home-screen app bug: after the Face ID / passkey sheet (or the keyboard) closes, iOS can leave the app's screen
-// ~59 pt shorter than the phone (window.innerHeight 932 → 873), so the bottom bar floats too high until you scroll.
-// This only acts when the screen is detected as shrunk: it makes iOS measure the screen again (the same thing a scroll does).
-const VH = { max: 0, busy: false };
-const vhFull = () => Math.max(VH.max, (matchMedia('(display-mode: standalone)').matches && screen.height > screen.width) ? screen.height : 0);
-function vhHeal(tries = 2) {
-  if (window.innerWidth > window.innerHeight) return;   // portrait only
-  VH.max = Math.max(VH.max, window.innerHeight);
-  if (VH.busy || vhFull() - window.innerHeight <= 4) return;
-  VH.busy = true; const app = document.getElementById('app'), y = window.scrollY;
-  if (app) { app.style.display = 'none'; void app.offsetHeight; app.style.display = ''; }
-  setTimeout(() => {
-    if (vhFull() - window.innerHeight > 4) {   // still short: a tiny scroll down and back, which is what fixes it by hand
-      const h = document.documentElement; h.style.minHeight = 'calc(100vh + 2px)'; window.scrollTo(0, y + 1);
-      requestAnimationFrame(() => { window.scrollTo(0, y); h.style.minHeight = ''; VH.busy = false; if (tries > 1) setTimeout(() => vhHeal(tries - 1), 300); });
-    } else VH.busy = false;
-  }, 150);
-}
-addEventListener('resize', () => setTimeout(() => vhHeal(), 200));
-addEventListener('pageshow', () => setTimeout(() => vhHeal(), 300));
-document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => vhHeal(), 400); });
-document.addEventListener('focusout', () => setTimeout(() => vhHeal(), 200));
 async function enterApp() {
-  setTimeout(() => vhHeal(), 350); setTimeout(() => vhHeal(), 1200);
+  vhSnap('unlocked'); [400, 1500, 4000].forEach((t) => setTimeout(() => vhSnap('unlocked+' + t + 'ms'), t));
   $('#lock').classList.add('hidden'); $('#welcome').classList.add('hidden'); $('#app').classList.remove('hidden');
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   render();
@@ -2759,6 +2758,7 @@ function vAjustes() {
      ${srow('a-study', 'trend', '#B8860B', 'Explicar cálculos', 'toque em qualquer % sublinhado para ver a conta', `<span class="srv">${studyOn() ? 'Ligado' : 'Desligado'}</span>`)}
      ${srow('a-update', 'sync', '#2563EB', 'Buscar atualização', 'versão ' + APP_VERSION)}
      ${srow('a-priv', 'shield', '#475569', 'Privacidade', 'seus dados nunca saem do iPhone')}
+     ${srow('a-diag', 'grid', '#64748B', 'Diagnóstico da tela', 'medidas da tela ao abrir (para o bug da barra)')}
    </div>
    <div class="sgrp" style="margin-top:14px">${srow('a-wipe', 'trash', '#B91C1C', 'Apagar todos os dados', '', '', 'sdanger')}</div>
   </div>`;
@@ -2782,6 +2782,10 @@ function vAjustes() {
   $('#a-space').onclick = () => { const u = storeUse(); toast(`${mbTxt(u.b)} de cerca de 5 MB que o iPhone libera para o app (${Math.round(u.p * 100)}%). Cresce uns 0,4 MB por ano — o app avisa no Painel ao chegar em 70%.`, 7000); };
   $('#a-import').onclick = () => pickImport(false);
   $('#a-update').onclick = forceUpdate;
+  $('#a-diag') && ($('#a-diag').onclick = () => { let prev = []; try { prev = JSON.parse(localStorage.getItem('rumo.vhd.prev') || '[]'); } catch (e) {}
+    const txt = 'Versão ' + APP_VERSION + '\n— esta abertura —\n' + VHD.log.join('\n') + (prev.length ? '\n— abertura anterior —\n' + prev.join('\n') : '');
+    openSheet(`<h3>Diagnóstico da tela</h3><p class="muted" style="font-size:13px">Só medidas da tela, nenhum dado seu. Tire um print (ou copie) e mande para o Claude.</p><pre style="white-space:pre-wrap;font-size:10.5px;line-height:1.35;max-height:52vh;overflow:auto;background:var(--g-hi);padding:10px;border-radius:10px">${esc(txt)}</pre><button class="btn primary block" id="dg-copy">Copiar</button><button class="btn block ghost" onclick="closeSheet()" style="margin-top:8px">Fechar</button>`, (el) => {
+      el.querySelector('#dg-copy').onclick = () => { navigator.clipboard?.writeText(txt).then(() => toast('Copiado'), () => toast('Não deu para copiar — tire um print')); }; }); });
   $('#a-study').onclick = async () => { DB.settings.study = !studyOn(); await save(); render(); toast(studyOn() ? 'Toque em qualquer % sublinhado para ver como é calculado' : 'Explicações desligadas', 4000); };
   $('#a-base').onclick = () => openSheet(`<h3>Moeda base</h3><p class="small muted" style="margin:-4px 0 12px">Escolha a moeda em que você vai gastar esse dinheiro. Todos os rendimentos, resultados do mês e do ano são calculados nela, contando a variação do câmbio. Seus valores não mudam — só a forma de medir. Dá para trocar quando quiser.</p>${[['BRL', 'R$ Real (vida no Brasil)'], ['GBP', '£ Libra (vida no Reino Unido)']].map(([v, l]) => `<button class="btn block ${BASE() === v ? 'primary' : ''}" data-base="${v}">${l}</button>`).join('')}<button class="btn block" onclick="closeSheet()">Fechar</button>`, (el) => $$('[data-base]', el).forEach((b) => (b.onclick = async () => { DB.settings.base = b.dataset.base; await save(); closeSheet(); render(); doneTick(); })));
   $('#a-theme').onclick = () => openSheet(`<h3>Tema</h3>${[['auto', 'Automático (igual ao iPhone)'], ['light', 'Claro'], ['dark', 'Escuro']].map(([v, l]) => `<button class="btn block ${getTheme() === v ? 'primary' : ''}" data-th="${v}">${l}</button>`).join('')}`, (el) => $$('[data-th]', el).forEach((b) => (b.onclick = () => { try { localStorage.setItem('rumo.theme', b.dataset.th); } catch {} applyTheme(); closeSheet(); render(); })));
