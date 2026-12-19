@@ -4,7 +4,7 @@
 'use strict';
 
 const APP_ID = 'rumo-ao-milhao';
-const APP_VERSION = '11.6';
+const APP_VERSION = '11.7';
 document.addEventListener('touchstart', () => {}, { passive: true }); // lets iPhone show the pressed state
 const K_META = 'rumo.meta.v1';   // { salt }
 const K_DATA = 'rumo.data.v1';   // { iv, ct }  (encrypted app data)
@@ -59,8 +59,10 @@ const ymDiff = (a, b) => { const [y1, m1] = a.split('-').map(Number), [y2, m2] =
 const fmtDate = (iso) => { if (!iso) return '–'; const d = new Date(iso); return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
-function toast(msg, ms = 2600) {
-  const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
+function toast(msg, ms = 2600, act) {
+  const t = $('#toast'); t.textContent = msg; t.classList.toggle('act', !!act);
+  if (act) { const b = document.createElement('button'); b.className = 'toast-act'; b.textContent = act.label; b.onclick = (e) => { e.stopPropagation(); t.classList.add('hidden'); act.fn(); }; t.appendChild(b); }
+  t.classList.remove('hidden');
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add('hidden'), ms);
 }
 // while a sheet is open the page behind it is pinned, so swiping a long list never scrolls the page underneath (iPhone ignores overflow:hidden)
@@ -1382,7 +1384,7 @@ async function refreshAssetPrices(force) {
   } finally { assetBusy = false; }
 }
 
-let ATV = { seg: 'acoes', open: null };
+let ATV = { seg: 'acoes', open: null, q: '', sort: 'val' };
 const AV_COL = ['#1D4ED8', '#0F766E', '#A16207', '#7C3AED', '#BE185D', '#15803D', '#C2410C', '#0369A1', '#4338CA', '#B91C1C'];
 const avatar = (t) => { const k = String(t || '').replace(/^[A-Z]+:/, '').replace(/[^A-Z]/gi, '').toUpperCase(), h = [...k].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
   return `<span class="av" style="background:${AV_COL[h % AV_COL.length]}">${esc(k.slice(0, 2) || '?')}</span>`; };
@@ -1406,7 +1408,8 @@ function vAtivos() {
   
    
     <div class="gl cw-hero"><div class="lab">${info.n}</div><div class="val money">${M(total)}</div>
-      ${withCost.length ? `<div class="sub cw-pl">${plLine(pl, cost ? pl / cost : 0)}</div>` : ''}</div>
+      ${withCost.length ? `<div class="sub cw-pl">${plLine(pl, cost ? pl / cost : 0)}</div>` : ''}
+      ${(() => { const al = portfolio().alloc.find((x) => x.k === cls); return al ? `<div class="cw-al"><div><small>Alocação atual · sem caixa</small><b>${pct(al.cur)}</b></div><div><small>Meta</small><b>${pct(al.tgt)}</b></div></div>` : ''; })()}</div>
     ${!auto || needGS || needB3 || needUS || needEU ? `<div class="gl">
       <div class="small muted" style="margin-top:8px">Preços: ${DB.prices.assetsAt ? fmtDate(DB.prices.assetsAt) : 'ainda não buscados'} · atualizam sozinhos a cada 5 min</div>
       ${needGS ? '<div class="banner" style="margin:10px 0 0">Para preços de FIIs, cole o link da sua planilha do Google em ⚙︎ Ajustes → Chaves de preço → Google Sheets.</div>' : ''}
@@ -1415,10 +1418,11 @@ function vAtivos() {
       ${needEU ? '<div class="banner" style="margin:10px 0 0">Para Londres/Europa, crie a chave grátis em <b>alphavantage.co</b> e cole em ⚙︎ Ajustes → Chaves de preço.</div>' : ''}
     </div>` : ''}
    <div class="gl"><div class="ahd"><h2 style="margin:0">Ativos</h2><a id="at-add" class="aadd" title="Comprar ou vender: Registrar → Novo registro">Comprar / vender ›</a></div>
+     <div class="cw-tools"><input id="at-q" type="search" placeholder="Buscar ativo" value="${esc(ATV.q || '')}" autocomplete="off"><select id="at-sort">${[['val', 'Maior posição'], ['gain', 'Maior lucro'], ['loss', 'Maior queda'], ['az', 'A–Z']].map(([k, l]) => `<option value="${k}" ${ATV.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
      ${(() => {
         const itemHtml = (r) => { const op = ATV.open === r.a.id, stale = r.stale ? ` <span class="neg">⚠</span>` : '';
           const hoje = (() => { const a = r.a; if (a.market === 'MANUAL') return null; if (!tradedToday(a)) return 0; return a.pc > 0 && a.pcAt === today() ? priceOf(a) / a.pc - 1 : null; })();
-          return `<div class="arow click${op ? ' open' : ''}" data-ar="${r.a.id}"><div class="al"><div class="t">${esc(r.a.ticker)}${stale}</div><div class="s">${esc(r.a.name || '')}</div></div>
+          return `<div class="arow click${op ? ' open' : ''}" data-ar="${r.a.id}">${avatar(r.a.ticker)}<div class="al"><div class="t">${esc(r.a.ticker)}${stale}</div><div class="s">${esc(r.a.name || '')}${r.a.name ? ' · ' : ''}${pct(total ? r.value / total : 0)}</div></div>
           <div class="ar"><div class="t money">${M0(r.value)}</div><div class="s">${r.pl !== null ? plLine(r.pl, r.plPct) : 'sem preço médio'}</div></div><span class="ach">${op ? '▾' : '›'}</span></div>
           ${op ? `<div class="adet">
             <div><span>Quantidade</span><b>${r.a.qty.toLocaleString('pt-BR', { maximumFractionDigits: 8 })}</b></div>
@@ -1433,9 +1437,11 @@ function vAtivos() {
         <div class="av-row">${avatar(r.a.ticker)}<div><div class="t">${esc(r.a.ticker)} ${r.a.kind ? `<span class="small muted">${esc(r.a.kind)}</span>` : ''}</div>
         <div class="s">${r.a.qty.toLocaleString('pt-BR', { maximumFractionDigits: 8 })} × ${fmtPx(r.cur, r.pr)}${r.a.market === 'MANUAL' ? ' · manual' : ''}${!num(r.a.avg) ? ' · <span class="warn">sem preço médio</span>' : ''}${r.stale ? ` · <span class="neg">⚠ ${r.a.priceAt ? 'preço de ' + new Date(r.a.priceAt).toLocaleDateString('pt-BR') : 'sem preço'}</span>` : ''}</div></div></div>
         <div class="r"><div class="t">${M(r.value)}</div>${r.pl !== null ? `<div class="s ${r.pl < 0 ? 'neg' : 'pos'}">${signed(M0, r.pl)} · ${signed(pct, r.plPct)}</div>` : ''}</div></div>`;
-        const sorted = rows.sort((x, y) => y.value - x.value);
-        if (!sorted.length) return '<p class="muted">Nenhum ativo ainda. Toque em ＋ Adicionar ativo.</p>';
-        if (cls !== 'stocks') return sorted.map(itemHtml).join('');
+        const q = (ATV.q || '').trim().toLowerCase(), SO = { val: (x, y) => y.value - x.value, gain: (x, y) => (y.plPct ?? -1e9) - (x.plPct ?? -1e9), loss: (x, y) => (x.plPct ?? 1e9) - (y.plPct ?? 1e9), az: (x, y) => x.a.ticker.localeCompare(y.a.ticker) };
+        const sorted = rows.filter((r) => !q || (r.a.ticker + ' ' + (r.a.name || '')).toLowerCase().includes(q)).sort(SO[ATV.sort] || SO.val);
+        if (!rows.length) return '<p class="muted">Nenhum ativo ainda. Use Registrar → Comprar.</p>';
+        if (!sorted.length) return '<p class="muted" style="padding:6px 0">Nenhum ativo com esse nome.</p>';
+        if (cls !== 'stocks' || q) return sorted.map(itemHtml).join('');
         // Exterior: one "pie" per type, like Trading 212 (Stocks, REITs, ETFs)
         let openP = []; try { openP = JSON.parse(localStorage.getItem('rumo.pies') || '[]'); } catch {}
         return ['Stock', 'REIT', 'ETF'].map((k) => {
@@ -1448,9 +1454,13 @@ function vAtivos() {
       })()}
      ${rows.some((r) => r.stale) ? '<div class="small muted" style="margin-top:8px">⚠ = o preço não atualizou; o app continua usando o último preço bom.</div>' : ''}
    </div>
+   <a class="gl cw-more click" id="at-more"><span>Mais classes: Renda fixa · Caixa</span><span class="gch">›</span></a>
   </div>`;
   wireSeg();
   $('#at-add').onclick = () => { location.hash = '#atualizar'; setTimeout(() => whatHappened(), 350); };
+  $('#at-more') && ($('#at-more').onclick = () => { ATU.fold = true; location.hash = '#atualizar'; });
+  $('#at-sort') && ($('#at-sort').onchange = (e) => { ATV.sort = e.target.value; render(); });
+  $('#at-q') && ($('#at-q').oninput = (e) => { ATV.q = e.target.value; const p = e.target.selectionStart; render(); const n = $('#at-q'); if (n) { n.focus(); try { n.setSelectionRange(p, p); } catch {} } });
   $$('#view .item').forEach((el) => (el.onclick = () => editAsset(el.dataset.id)));
   $$('#view [data-ar]').forEach((el) => (el.onclick = () => { ATV.open = ATV.open === el.dataset.ar ? null : el.dataset.ar; const y = window.scrollY; render(); window.scrollTo(0, y); }));
   $$('#view [data-ed]').forEach((el) => (el.onclick = (e) => { e.stopPropagation(); editAsset(el.dataset.ed); }));
@@ -1704,7 +1714,7 @@ const LAYOUT = {
   painel_top: { t: 'Painel · cartões que deslizam', it: [['pat', 'Patrimônio'], ['rumo', 'Rumo a R$ 1 milhão'], ['cripto', 'Cripto']] },
   painel: { t: 'Painel · abaixo dos cartões', it: [['div', 'Dividendos e retorno'], ['onde', 'Alocação']] },
   atualizar: { t: 'Registrar', it: [['mes', 'Resumo do mês'], ['act', 'Registrar'], ['ult', 'Últimos registros'], ['saldos', 'Saldos e preços']] },
-  dividendos: { t: 'Dividendos', it: [['tabela', 'Por ano'], ['vida', 'Na vida'], ['quem', 'Quem mais paga'], ['ultimos', 'Últimos pagamentos']] },
+  dividendos: { t: 'Dividendos', it: [['vida', 'Recebidos desde o início'], ['doze', 'Últimos 12 meses'], ['tabela', 'Renda mensal'], ['quem', 'Quem mais paga'], ['ultimos', 'Últimos pagamentos']] },
 };
 const PAGE_SECS = { painel: ['painel_top', 'painel'], atualizar: ['atualizar'], dividendos: ['dividendos'] };
 function layoutOf(key) { const def = LAYOUT[key].it.map((x) => x[0]), saved = (DB.settings.layout || {})[key] || []; return [...saved.filter((k) => def.includes(k)), ...def.filter((k) => !saved.includes(k))]; }
@@ -2093,8 +2103,7 @@ function vAtualizar() {
 
    <div data-k="act">${evTiles()}</div>
 
-   ${(() => { const all = DB.evLog || [], L3 = [...all].sort((x, y) => y.at.localeCompare(x.at)).slice(0, 3); return L3.length ? `<div data-k="ult"><div class="ev-g">Últimos registros</div><div class="gl au-ult">${L3.map(evRow).join('')}</div>
-     ${all.length > 3 ? `<div class="ev-alt" style="margin:8px 2px 0"><a href="#" id="f-evall">Ver todos os registros (${all.length})</a></div>` : ''}</div>` : ''; })()}
+   ${(() => { const all = DB.evLog || [], L3 = [...all].sort((x, y) => y.at.localeCompare(x.at)).slice(0, 3); return L3.length ? `<div data-k="ult"><div class="ev-gh"><span class="ev-g">Últimas movimentações</span>${all.length > 3 ? `<a href="#" id="f-evall">Ver todas</a>` : ''}</div><div class="gl au-ult">${L3.map(evRow2).join('')}</div></div>` : ''; })()}
 
    <div data-k="saldos"><div class="ev-g">Saldos e preços</div>
    <div class="gl au-fold${ATU.fold ? ' open' : ''}">
@@ -2122,7 +2131,7 @@ function vAtualizar() {
   const stamp = async (keys) => { const t = new Date().toISOString(); for (const k of keys) balAt[k] = t; await save(); };
   $('#f-ev') && ($('#f-ev').onclick = () => whatHappened());
   evWire($('#view'));
-  $$('#view .au-ult [data-undo]').forEach((x) => (x.onclick = () => evUndoClick(x.dataset.undo, () => {})));
+  $$('#view .au-ult [data-evd]').forEach((x) => (x.onclick = () => evDetail(x.dataset.evd)));
   $('#f-evall') && ($('#f-evall').onclick = (e) => { e.preventDefault(); evAll(closeSheet); });
   $('#f-fold') && ($('#f-fold').onclick = () => { ATU.fold = !ATU.fold; render(); });
   $('#f-ap-all') && ($('#f-ap-all').onclick = (e) => { e.preventDefault(); openApList(); });
@@ -2195,22 +2204,42 @@ function vHistorico() {
    ${years.length ? `<div class="hy"><button data-y="all" class="hall ${ALL ? 'on' : ''}">Tudo</button>${years.map((y) => `<button data-y="${y}" class="${y === sel ? 'on' : ''}">${y}</button>`).join('')}</div>
    <div class="gl">
      <div class="glh hsum-h"><span class="gll">${ALL ? (firstP ? 'Desde ' + ymLabel(firstP.month) : 'Tudo') : sel}</span><button class="gswap" id="h-swap" aria-label="Trocar moeda"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg> ${sym}</button></div>
-     <div class="hsum">
-       <div class="click" id="h-rend"><div class="gll">Rendimento${ALL ? '' : ' ' + sel} <svg class="hinfo" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5.5M12 7.6v.1"/></svg></div><b class="${ro === null ? '' : ro < 0 ? 'neg' : 'pos'}">${ro !== null ? signed(pct, ro) : '—'}</b>${Y && M.length && Y.n < M.filter((h) => typeof h.pat === 'number').length - (ALL ? 1 : 0) ? `<small class="hmeas">${Y.n} de ${M.filter((h) => typeof h.pat === 'number').length - (ALL ? 1 : 0)} meses</small>` : ''}</div>
-       <div><div class="gll">Aportes</div><b class="money">${F(ap)}</b></div>
-       <div><div class="gll">Dividendos</div><b class="money">${F(dv)}</b></div>
-     </div>
-     ${(() => {   // design only: the same results as the rows below, drawn as bars (up = gold, down = red)
-       const cols = ALL ? [...years].reverse().map((y) => ({ k: y, l: "'" + y.slice(2), r: rByY[y] ? rByY[y].r : null, live: false, y: true }))
-         : MONTHS.map((n, i) => { const m = sel + '-' + String(i + 1).padStart(2, '0'), rm = rByM[m], h = H.find((x) => x.month === m); return { k: m, l: n[0], r: rm ? rm.r : null, live: !!h?.live, has: !!h }; });
-       const mxb = Math.max(0.001, ...cols.map((c) => Math.abs(c.r || 0)));
-       return `<div class="hbars" style="grid-template-columns:repeat(${cols.length},minmax(0,1fr))">${cols.map((c) => `<button class="hbw${c.live ? ' live' : ''}" ${c.y ? `data-y="${c.k}"` : c.has ? `data-m="${c.k}"` : 'disabled'} aria-label="${c.k}"><span class="hbu">${c.r > 0 ? `<i class="pos" style="height:${Math.max(4, (c.r / mxb) * 100).toFixed(0)}%"></i>` : ''}</span><span class="hbd">${c.r < 0 ? `<i class="neg" style="height:${Math.max(4, (-c.r / mxb) * 100).toFixed(0)}%"></i>` : ''}</span><small>${c.l}</small></button>`).join('')}</div>`; })()}
+     ${(() => {   // design only: three views of the same saved months — Patrimônio, Retorno (investment result), Aportes
+       let hm = 'ret'; try { hm = localStorage.getItem('rumo.hmode') || 'ret'; } catch {}
+       const cols = ALL ? [...years].reverse().map((y) => { const lm = [...H].reverse().find((h) => h.month.startsWith(y) && typeof h.pat === 'number'), ms = H.filter((h) => h.month.startsWith(y));
+           return { k: y, l: "'" + y.slice(2), r: rByY[y] ? rByY[y].r : null, pat: lm ? cv(lm.pat, lm) : null, ap: ms.reduce((t, h) => t + num(apC(h)), 0), y: true }; })
+         : MONTHS.map((n, i) => { const m = sel + '-' + String(i + 1).padStart(2, '0'), rm = rByM[m], h = H.find((x) => x.month === m); return { k: m, l: n[0], r: rm ? rm.r : null, pat: h && typeof h.pat === 'number' ? cv(h.pat, h) : null, ap: h ? apC(h) : null, live: !!h?.live, has: !!h }; });
+       const meas = cols.filter((c) => c.r !== null), cov = !ALL && meas.length && meas.length < cols.filter((c) => c.has).length ? (meas.length === 1 ? MON3[Number(meas[0].k.slice(5)) - 1] : MON3[Number(meas[0].k.slice(5)) - 1] + '–' + MON3[Number(meas[meas.length - 1].k.slice(5)) - 1]).toLowerCase() : '';
+       const at = (c) => (c.y ? `data-y="${c.k}"` : c.has ? `data-m="${c.k}"` : 'disabled');
+       let head = '', chart = '';
+       if (hm === 'pat') {
+         head = `<div class="gll">${ALL || (lastM && lastM.live) ? 'Patrimônio atual' : 'Patrimônio no fim de ' + sel}</div><b class="hh-v money">${lastM ? F(cv(lastM.pat, lastM)) : '—'}</b>${chg !== null ? `<small class="hh-s">${chg < 0 ? '−' : '+'}<span class="money">${F(Math.abs(chg))}</span> ${ALL ? 'desde ' + ymLabel(firstP.month) : 'no ano'}, contando os aportes</small>` : ''}`;
+         const P2 = cols.map((c, i) => ({ i, v: c.pat })).filter((x) => x.v !== null), mn = Math.min(...P2.map((x) => x.v)), mx2 = Math.max(...P2.map((x) => x.v)), W = 300, Hh = 80, n = cols.length;
+         const X = (i) => ((i + 0.5) / n) * W, Yv = (v) => (mx2 === mn ? Hh / 2 : Hh - 6 - ((v - mn) / (mx2 - mn)) * (Hh - 14));
+         chart = P2.length ? `<div class="hpl"><svg viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" aria-hidden="true"><path d="${P2.map((x, k) => (k ? 'L' : 'M') + X(x.i).toFixed(1) + ' ' + Yv(x.v).toFixed(1)).join(' ')}" fill="none" stroke="var(--g-acc2)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+           <div class="hpl-dots" style="grid-template-columns:repeat(${n},minmax(0,1fr))">${cols.map((c) => `<button ${at(c)} aria-label="${c.k}">${c.pat !== null ? `<i style="top:${((Yv(c.pat) / Hh) * 100).toFixed(1)}%"></i>` : ''}</button>`).join('')}</div></div>` : '';
+       } else if (hm === 'ap') {
+         head = `<div class="gll">Aportes${ALL ? '' : ' ' + sel}</div><b class="hh-v money">${F(ap)}</b><small class="hh-s">dinheiro novo, menos retiradas</small>`;
+         const mxa = Math.max(1, ...cols.map((c) => Math.abs(num(c.ap))));
+         chart = `<div class="hbars" style="grid-template-columns:repeat(${cols.length},minmax(0,1fr))">${cols.map((c) => `<button class="hbw${c.live ? ' live' : ''}" ${at(c)} aria-label="${c.k}"><span class="hbu">${num(c.ap) > 0 ? `<i class="pos" style="height:${Math.max(4, (c.ap / mxa) * 100).toFixed(0)}%"></i>` : ''}</span><span class="hbd">${num(c.ap) < 0 ? `<i class="neg" style="height:${Math.max(4, (-c.ap / mxa) * 100).toFixed(0)}%"></i>` : ''}</span><small>${c.l}</small></button>`).join('')}</div>`;
+       } else {
+         head = `<div class="click" id="h-rend"><div class="gll">Retorno${ALL ? '' : ' · ' + (cov || sel)} <svg class="hinfo" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5.5M12 7.6v.1"/></svg></div><b class="hh-v ${ro === null ? '' : ro < 0 ? 'neg' : 'pos'}">${ro !== null ? signed(pct, ro) : '—'}</b><small class="hh-s">só os investimentos, sem aportes${Y && Y.n ? ` · ${Y.n} ${Y.n === 1 ? 'mês calculado' : 'meses calculados'}` : ''}</small></div>`;
+         const mxb = Math.max(0.001, ...cols.map((c) => Math.abs(c.r || 0)));
+         chart = `<div class="hbars" style="grid-template-columns:repeat(${cols.length},minmax(0,1fr))">${cols.map((c) => `<button class="hbw${c.live ? ' live' : ''}" ${at(c)} aria-label="${c.k}"><span class="hbu">${c.r > 0 ? `<i class="pos" style="height:${Math.max(4, (c.r / mxb) * 100).toFixed(0)}%"></i>` : ''}</span><span class="hbd">${c.r < 0 ? `<i class="neg" style="height:${Math.max(4, (-c.r / mxb) * 100).toFixed(0)}%"></i>` : ''}</span><small>${c.l}</small></button>`).join('')}</div>`;
+       }
+       const lbl = hm === 'pat' ? `<div class="hpl-l" style="grid-template-columns:repeat(${cols.length},minmax(0,1fr))">${cols.map((c) => `<span>${c.l}</span>`).join('')}</div>` : '';
+       return `<div class="hmode" id="hmode">${[['pat', 'Patrimônio'], ['ret', 'Retorno'], ['ap', 'Aportes']].map(([k, l]) => `<button data-hm="${k}" class="${k === hm ? 'on' : ''}">${l}</button>`).join('')}</div>
+         <div class="hh">${head}</div>${chart}${lbl}`; })()}
      <div class="hpop" id="h-pop" hidden>Rendimento = só o resultado dos investimentos, sem aportes, medido em ${BSYM()} (com o câmbio).${chg !== null ? `<br>O patrimônio total ${chg < 0 ? 'caiu' : 'subiu'} <span class="money">${F(Math.abs(chg))}</span> ${ALL ? 'desde ' + ymLabel(firstP.month) : 'no ano'}, contando os aportes.` : ''}</div>
    </div>
+   <div class="gtwo2"><div class="gl gt2"><div class="gll">Aportes${ALL ? '' : ' ' + sel}</div><div class="gt2v money">${F(ap)}</div></div><div class="gl gt2 click" onclick="location.hash='#dividendos'"><div class="gll">Dividendos${ALL ? '' : ' ' + sel}</div><div class="gt2v money">${F(dv)}</div></div></div>
+   <div class="ev-g" style="margin:14px 4px 6px">${ALL ? 'Resumo anual' : 'Resumo mensal'}</div>
    <div class="gl hlist">${rows}</div>` : '<div class="gl"><div class="gll">Nenhum mês salvo ainda. O app salva cada mês sozinho no dia 1º.</div></div>'}
   </div>`;
   { const on = $('#view .hy .on'), bar = $('#view .hy'); if (on && bar) bar.scrollLeft = on.offsetLeft - bar.clientWidth / 2 + on.offsetWidth / 2; }   // keep the chosen year in view
   $$('#view .hy button').forEach((b) => (b.onclick = () => { try { localStorage.setItem('rumo.hsel', b.dataset.y); } catch {} render(); }));
+  $$('#hmode button').forEach((b) => (b.onclick = () => { try { localStorage.setItem('rumo.hmode', b.dataset.hm); } catch {} render(); }));
+  $$('#view .hpl-dots [data-m], #view .hpl-dots [data-y]').forEach((el) => (el.onclick = () => { if (el.dataset.y) { try { localStorage.setItem('rumo.hsel', el.dataset.y); } catch {} render(); } else monthCard(el.dataset.m); }));
   $$('#view .hbw[data-m], #view .hbw[data-y]').forEach((el) => (el.onclick = () => { if (el.dataset.y) { try { localStorage.setItem('rumo.hsel', el.dataset.y); } catch {} render(); window.scrollTo(0, 0); } else monthCard(el.dataset.m); }));
   $$('#view .hm').forEach((el) => (el.onclick = () => { if (el.dataset.y) { try { localStorage.setItem('rumo.hsel', el.dataset.y); } catch {} render(); window.scrollTo(0, 0); } else monthCard(el.dataset.m); }));
   { const pop = $('#h-pop'), t = $('#h-rend'); if (pop && t) { t.onclick = (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; }; pop.onclick = () => { pop.hidden = true; }; } }
@@ -2295,16 +2324,18 @@ function vDividendos() {
   const nextV = (Math.floor(life / step) + 1) * step, mWin = [...mile.map((x) => ({ v: x.v, d: ymLabel(x.m), ok: true })), { v: nextV, d: 'faltam ' + nf0.format(Math.ceil(nextV - life)), ok: false }];
   $('#view').innerHTML = `<div class="gwrap dv">
    <div data-k="vida" class="gl">
-     <div class="glh"><span class="gll">Na vida</span><span class="gll">12 meses: <span class="money">${brl(last12)}</span></span></div>
-     <div class="gk money" style="font-size:24px">${brl(life)}</div>
+     <div class="glh"><span class="gll">Recebidos desde o início</span></div>
+     <div class="gk money" style="font-size:30px">${brl(life)}</div>
+     <div class="dv-next"><span>Próxima meta: <b class="money">${brl(nextV, 0)}</b></span><span>faltam <b class="money">${brl(Math.ceil(nextV - life), 0)}</b></span></div>
      <div class="gtrk" style="margin:10px 0 0"><i style="width:${(((life % step) / step) * 100).toFixed(1)}%;background:linear-gradient(90deg,var(--g-acc2),var(--g-acc1))"></i></div>
      <div class="gms scr s4" id="dmrow" style="margin-top:12px"><div class="gmt">${mWin.map((m) => `<div class="${m.ok ? 'ok' : 'nx'}"><b></b>${nf0.format(m.v / 1000)} mil<small>${m.d}</small></div>`).join('')}</div></div>
    </div>
 
+   <div data-k="doze" class="gtwo2"><div class="gl gt2"><div class="gll">Últimos 12 meses</div><div class="gt2v money">${brl(last12, 0)}</div><div class="gt2s">este mês incluído</div></div>
+     <div class="gl gt2"><div class="gll">Média mensal · 12M</div><div class="gt2v money">${brl(last12 / 12, 0)}</div><div class="gt2s">12 meses ÷ 12</div></div></div>
+
    <div data-k="quem" class="gl">
-     <div class="glh"><span class="gll">Quem mais paga</span></div>
-     <div class="hy dv-rk">${[['mes', 'Este mês'], ['12m', '12 meses'], ['all', 'Sempre']].map(([v, l]) => `<button class="${rk === v ? 'on' : ''}" data-rk="${v}">${l}</button>`).join('')}</div>
-     ${rank.length ? rank.slice(0, 5).map(rankRow).join('') + (rank.length > 5 ? `<button class="gbtn2" id="rk-all">Ver todos (${rank.length})</button>` : '') : '<div class="gll" style="padding:8px 0">Nenhum dividendo neste período.</div>'}
+     <div class="au-row click" id="dv-quem" style="border:0;padding:2px 0"><span>Quem mais paga</span><span class="gll">${rank[0] ? esc(rank[0][0]) : ''}</span><span class="gch">›</span></div>
    </div>
 
    <div data-k="ultimos" class="gl">
@@ -2312,7 +2343,7 @@ function vDividendos() {
    </div>
 
    <div data-k="tabela" class="gl">
-     <div class="au-row" style="border:0;padding:2px 0"><span>Por ano <small class="gll">${yrs[0]}–${yrs[yrs.length - 1]}</small></span></div>
+     <div class="au-row" style="border:0;padding:2px 0"><span>Renda mensal</span></div>
      ${tblOpen ? (() => {   // one year at a time: a bar per month, with a tick at the same month of the year before
        const y = yrs.includes(DYEAR) ? DYEAR : yrs[yrs.length - 1], yi = yrs.indexOf(y), py = yi > 0 ? yrs[yi - 1] : null;
        const val = (yy, i) => (`${yy}-${String(i + 1).padStart(2, '0')}` > ym() ? null : cell(yy, i));
@@ -2322,14 +2353,21 @@ function vDividendos() {
        return `<div class="hy dv-rk dyc" style="margin-top:10px">${[...yrs].reverse().map((x) => `<button class="${x === y ? 'on' : ''}" data-dy="${x}">${x}</button>`).join('')}</div>
        <div class="dyt"><span class="money">${brl(t)}</span>${g !== null ? `<small class="${g < 0 ? 'neg' : 'pos'}">${g < 0 ? '▼' : '▲'} ${pct(Math.abs(g))} vs ${py}${done < 12 ? ` (jan–${MON3[done - 1].toLowerCase()})` : ''}</small>` : ''}</div>
        <div class="dys"><span><b class="money">${nc ? brl(tc / nc) : n ? brl(t / n) : '—'}</b>média/mês</span><span><b>${t ? MON3[bi] : '—'}</b>melhor mês</span><span><b>${n}</b>${n === 1 ? 'mês com dividendo' : 'meses com dividendo'}</span></div>
-       ${MONTHS.map((_, i) => `<div class="dym"><span class="gll">${MON3[i]}</span><div class="dyb">${vs[i] ? `<i style="width:${(vs[i] / mx) * 100}%"></i>` : ''}${ps[i] ? `<s style="width:${(ps[i] / mx) * 100}%"></s>` : ''}</div><span class="money">${vs[i] === null ? '—' : vs[i] ? brl(vs[i]) : '0'}</span></div>`).join('')}
+       <div class="dvb">${MONTHS.map((_, i) => { const cur = y === thisY && i === new Date().getMonth();
+         return `<button class="dvc${cur ? ' cur' : ''}" data-dvi="${i}"><span class="dvt">${ps[i] ? `<s style="height:${((ps[i] / mx) * 100).toFixed(1)}%"></s>` : ''}${vs[i] ? `<i style="height:${Math.max(3, (vs[i] / mx) * 100).toFixed(1)}%"></i>` : ''}</span><small>${MON3[i][0]}</small></button>`; }).join('')}</div>
+       <div class="dv-selv" id="dv-selv" data-v='${JSON.stringify(MONTHS.map((_, i) => [MONTHS[i], vs[i] === null ? null : vs[i], ps[i]]))}'>${y === thisY ? MONTHS[new Date().getMonth()] + ' ainda em andamento · toque num mês' : 'Toque num mês para ver o valor'}</div>
        ${py ? `<div class="dyl"><span><i></i>${y}</span><span><s></s>${py}</span></div>` : ''}`; })() : ''}
    </div>
   </div>`;
+  { const sv = $('#dv-selv'); if (sv) { const V = JSON.parse(sv.dataset.v), py = (() => { const y = yrs.includes(DYEAR) ? DYEAR : yrs[yrs.length - 1], yi = yrs.indexOf(y); return yi > 0 ? yrs[yi - 1] : null; })();
+    $$('#view .dvc').forEach((b) => (b.onclick = () => { $$('#view .dvc').forEach((x) => x.classList.toggle('sel', x === b)); const [n, v, pv] = V[Number(b.dataset.dvi)]; sv.innerHTML = `${n}: <b>${v === null ? '—' : brl(v)}</b>${py ? ` · ${py}: ${brl(pv)}` : ''}`; })); } }
   $$('#view [data-dy]').forEach((b) => (b.onclick = () => { DYEAR = b.dataset.dy; const y0 = scrollY; render(); scrollTo(0, y0); }));
   requestAnimationFrame(() => { const dm = $('#dmrow'); if (dm) dm.scrollLeft = dm.scrollWidth; });   // newest at the right; swipe for older ones
   wireDivList();
-  $$('#view [data-rk]').forEach((b) => (b.onclick = () => { try { localStorage.setItem('rumo.rk', b.dataset.rk); } catch {} render(); }));
+  const quemSheet = () => openSheet(`<h3>Quem mais paga</h3><div class="hy dv-rk">${[['mes', 'Este mês'], ['12m', '12 meses'], ['all', 'Sempre']].map(([v, l]) => `<button class="${rk === v ? 'on' : ''}" data-rk="${v}">${l}</button>`).join('')}</div>
+    ${rank.length ? rank.map(rankRow).join('') : '<div class="gll" style="padding:8px 0">Nenhum dividendo neste período.</div>'}<button class="btn block" onclick="closeSheet()" style="margin-top:12px">Fechar</button>`, (el) =>
+    $$('[data-rk]', el).forEach((b) => (b.onclick = () => { try { localStorage.setItem('rumo.rk', b.dataset.rk); } catch {} closeSheet(); render(); setTimeout(() => $('#dv-quem')?.click(), 260); })));
+  $('#dv-quem') && ($('#dv-quem').onclick = quemSheet);
   $('#rk-all') && ($('#rk-all').onclick = () => openSheet(`<h3>Quem mais paga</h3>${rank.map(rankRow).join('')}<button class="btn block" onclick="closeSheet()" style="margin-top:10px">Fechar</button>`));
   $('#dv-all') && ($('#dv-all').onclick = () => openSheet(`<h3>Últimos pagamentos</h3>${(DB.divLog || []).length ? divLogList(100000) : '<p class="small muted">Nenhum pagamento registrado ainda. Use Registrar → Dividendo.</p>'}<button class="btn block" onclick="closeSheet()" style="margin-top:10px">Fechar</button>`, (el) => $$('[data-div]', el).forEach((x) => (x.onclick = () => editDiv(x.dataset.div)))));
 }
@@ -2868,7 +2906,8 @@ function undoEvent(id) {
     if (a) { if (e.asset.created) DB.assets = DB.assets.filter((x) => x.id !== a.id); else { a.qty = Math.round((num(a.qty) - e.asset.dq) * 1e8) / 1e8; a.avg = e.asset.prevAvg; } } }
   DB.evLog = DB.evLog.filter((x) => x.id !== id);
 }
-async function finishEvent(ev, msg) { (DB.evLog ||= []).push({ id: uid(), at: new Date().toISOString(), ...ev }); await save(); closeSheet(); render(); doneTick(); toast('✓ ' + msg, 5000); }
+async function finishEvent(ev, msg) { const id = uid(); (DB.evLog ||= []).push({ id, at: new Date().toISOString(), ...ev }); await save(); closeSheet(); render(); doneTick();
+  toast('✓ ' + msg, 8000, { label: 'Desfazer', fn: async () => { if (!(DB.evLog || []).some((x) => x.id === id)) return; undoEvent(id); await save(); render(); toast('Desfeito'); } }); }
 
 // a small live line under each form: exactly what will happen when you tap Salvar
 const sumBox = (id) => `<div class="ev-sum" id="${id}"></div>`;
@@ -2876,19 +2915,36 @@ const sumSet = (el, lines) => { $('#ev-sum', el).innerHTML = lines.filter(Boolea
 
 const EV_UNDO_MS = 7 * 864e5;   // "Desfazer" only for the last 7 days: older entries may have been built on since
 const evRecent = (e) => Date.now() - new Date(e.at).getTime() < EV_UNDO_MS;
+const evRow2 = (e) => { const k = { new: 'new', spend: 'spend', int: 'int', gift: 'gift', fix: 'fix', buy: 'buy', sell: 'sell', move: 'move' }[e.kind] || 'fix';
+  const v = evView(e), d = new Date(e.date + 'T12:00'), dt = `${d.getDate()} ${MON3[d.getMonth()].toLowerCase()}`;
+  return `<button class="ev-r2" data-evd="${e.id}"><span class="ev-ic ${v.cls}">${EV_I(EV_IC[k])}</span><span class="ev-t"><b>${esc(v.t)}</b><small>${v.s ? esc(v.s) + ' · ' : ''}${dt}</small></span>${v.a ? `<span class="ev-amt ${v.cls}">${esc(v.a)}</span>` : ''}</button>`; };
+// how a saved entry is shown: title, account and amount, read from its saved text (display only; nothing saved changes, old entries included)
+function evView(e) { const t = e.text || '', m = (re) => t.match(re); let x;
+  if (e.kind === 'new' && (x = m(/^Dinheiro novo (.+) → (.+)$/))) return { t: 'Depósito', s: x[2], a: '+' + x[1], cls: 'pos' };
+  if (e.kind === 'spend' && (x = m(/^Gasto (.+) de (.+)$/))) return { t: 'Retirada', s: x[2], a: '−' + x[1], cls: 'neg' };
+  if (e.kind === 'int' && (x = m(/^Juros ([+−])(.+) em (.+)$/))) return { t: x[1] === '−' ? 'Juros negativos' : 'Juros recebidos', s: x[3], a: x[1] + x[2], cls: x[1] === '−' ? 'neg' : 'pos' };
+  if ((e.kind === 'buy' || e.kind === 'sell') && (x = m(/^(Comprei|Vendi) ([\d.,]+) (.+?) · (.+?)(?: [←→] (.+)| · (.+))?$/))) return { t: `${x[1] === 'Vendi' ? 'Venda' : 'Compra'} · ${x[3]}`, s: `${x[2]} ${Number(x[2].replace(/\./g, '').replace(',', '.')) === 1 ? 'unidade' : 'unidades'}${x[5] ? ' · ' + x[5] : ''}`, a: x[4], cls: '' };
+  if (e.kind === 'gift' && (x = m(/^Recebi ([\d.,]+) (\S+) grátis$/))) return { t: 'Cripto grátis', s: x[2], a: '+' + x[1] + ' ' + x[2], cls: 'pos' };
+  if (e.kind === 'fix' && (x = m(/^Correção (.+)$/))) return { t: 'Correção', s: x[1], a: '', cls: '' };
+  return { t, s: '', a: '', cls: '' }; }
+function evDetail(id, back) { const e = (DB.evLog || []).find((x) => x.id === id); if (!e) return;
+  openSheet(`<h3>Registro</h3><div class="ps-card" style="padding:14px"><div>${esc(e.text)}</div><div class="small muted" style="margin-top:4px">${dmy(e.date)} · lançado em ${dmy(e.at.slice(0, 10))}</div></div>
+    ${evRecent(e) ? '' : '<p class="small muted" style="margin:10px 2px 0">Registros com mais de 7 dias não podem ser desfeitos aqui: outros podem ter sido feitos em cima deles. Para mudar, edite o ativo, o aporte ou a operação.</p>'}
+    <div class="ps-acts" style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:12px"><button class="btn" id="evd-x">Fechar</button>${evRecent(e) ? '<button class="btn danger" id="evd-u">Desfazer</button>' : ''}</div>`, (el) => {
+    $('#evd-x', el).onclick = () => (back ? back() : closeSheet()); $('#evd-u', el) && ($('#evd-u', el).onclick = () => evUndoClick(e.id, back || closeSheet)); });
+}
 const evRow = (e) => `<div class="ps-step ev-row"><span>${esc(e.text)}<br><small class="muted">${dmy(e.date)}</small></span>${evRecent(e) ? `<button class="btn ev-undo" data-undo="${e.id}">Desfazer</button>` : ''}</div>`;
 async function evUndoClick(id, back) { const e = DB.evLog.find((x) => x.id === id);
   if (!(await ask(`Desfazer "${e.text}"? Saldos, ativos e aportes voltam ao que eram antes.`, { yes: 'Sim, desfazer', danger: true }))) return; undoEvent(e.id); await save(); render(); back(); toast('Desfeito'); }
 function evAll(back = whatHappened) {
   const L = [...(DB.evLog || [])].sort((a, b) => b.at.localeCompare(a.at));
-  openSheet(`<h3>Todos os registros</h3><p class="small muted" style="margin:-4px 0 10px">Os dos últimos 7 dias podem ser desfeitos aqui. Para mudar um mais antigo, edite o ativo, o aporte ou a operação de cripto.</p>
-    <div class="ps-card">${L.length ? L.map(evRow).join('') : '<div class="small muted" style="padding:10px">Nada registrado ainda.</div>'}</div>
-    <button class="btn block" id="ev-back" style="margin-top:12px">Voltar</button>`, (el) => { $('#ev-back', el).onclick = () => (back === closeSheet ? closeSheet() : back()); $$('[data-undo]', el).forEach((b) => (b.onclick = () => evUndoClick(b.dataset.undo, () => evAll(back)))); });
+  openSheet(`<h3>Todas as movimentações</h3><p class="small muted" style="margin:-4px 0 10px">Toque em uma para ver os detalhes. As dos últimos 7 dias podem ser desfeitas.</p>
+    <div class="ps-card au-ult">${L.length ? L.map(evRow2).join('') : '<div class="small muted" style="padding:10px">Nada registrado ainda.</div>'}</div>
+    <button class="btn block" id="ev-back" style="margin-top:12px">Voltar</button>`, (el) => { $('#ev-back', el).onclick = () => (back === closeSheet ? closeSheet() : back()); $$('[data-evd]', el).forEach((b) => (b.onclick = () => evDetail(b.dataset.evd, () => evAll(back)))); });
 }
 // the nine "O que aconteceu?" options as tiles (used by the menu and by the Registrar tab); each opens the same form as always
-function evTiles() {
-  const I = (p) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-  const IC = {
+const EV_I = (p) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const EV_IC = {
     buy: '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M3 4h2l2.4 11h11.2L21 7H6.2"/>',
     sell: '<path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8" r="1.3"/>',
     div: '<circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.2c-.6-.8-1.6-1.2-2.6-1.2-1.4 0-2.5.8-2.5 1.9 0 2.6 5.3 1.4 5.3 4.1 0 1.1-1.2 2-2.7 2-1.1 0-2.1-.5-2.7-1.3M12 6.5V8M12 16v1.5"/>',
@@ -2898,11 +2954,14 @@ function evTiles() {
     move: '<path d="M4 8h15l-3.5-3.5M20 16H5l3.5 3.5"/>',
     spend: '<path d="M7 17 17 7M9 7h8v8"/>',
     fix: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>' };
+function evTiles() {
+  const I = EV_I, IC = EV_IC;
   const it = (k, t, wide) => `<button class="ev-tile${wide ? ' wide' : ''}" data-ev="${k}">${I(IC[k])}<span>${t}</span></button>`;
   return `<div class="ev-g">Investimentos</div>
-    <div class="ev-grid">${it('buy', 'Comprei')}${it('sell', 'Vendi')}${it('div', 'Dividendo')}${it('gift', 'Cripto grátis')}</div>
-    <div class="ev-g">Dinheiro</div>
-    <div class="ev-grid">${it('new', 'Dinheiro novo')}${it('int', 'Rendeu juros')}${it('move', 'Entre contas')}${it('spend', 'Gastei / tirei')}${it('fix', 'Corrigir um ativo', true)}</div>`;
+    <div class="ev-grid">${it('buy', 'Comprar')}${it('sell', 'Vender')}${it('div', 'Dividendo')}${it('gift', 'Cripto grátis')}</div>
+    <div class="ev-g">Movimentações</div>
+    <div class="ev-grid">${it('new', 'Depositar')}${it('int', 'Registrar juros')}${it('move', 'Transferir')}${it('spend', 'Retirar')}</div>
+    <button class="ev-fixrow" data-ev="fix">${I(IC.fix)}<span>Corrigir um ativo</span><span class="gch">›</span></button>`;
 }
 function evWire(el) {
   const go = { new: evNew, buy: evBuy, sell: evSell, gift: evGift, div: () => editDiv(null), int: evInterest, spend: evSpend, move: () => editMove(null), fix: evFix };
@@ -3167,9 +3226,9 @@ const studyOn = () => !!DB && (DB.settings.study ?? PREVIEW);
       let cost = 0, pl = 0; const rows = [];
       for (const [k, n] of [['acoes', 'Ações'], ['fiis', 'FIIs'], ['stocks', 'Stocks']]) { let c = 0, p = 0; for (const r of assetRows(k)) if (r.cost !== null) { c += r.cost; p += r.pl; } cost += c; pl += p; if (c) rows.push(step(n, `${S(R2, p)} <small>of ${R2(c)} paid</small>`)); }
       const cs = cryptoSummary(), u = num(DB.prices.usdbrl); if (cs.plTot) { cost += cs.plTot.cost * u; pl += cs.plTot.pl * u; rows.push(step('Cripto', `${S(R2, cs.plTot.pl * u)} <small>of ${R2(cs.plTot.cost * u)} paid</small>`)); }
-      sheet('Lucro na carteira',
+      sheet('Resultado da carteira',
         'Everything you hold today that has an average price, compared with what it cost you. Like the profit/loss in your broker, but for all brokers together.',
-        box('per asset: (price now − average price) × quantity') + box('Lucro na carteira % = Σ profit ÷ Σ cost'),
+        box('per asset: (price now − average price) × quantity') + box('Resultado da carteira % = Σ profit ÷ Σ cost'),
         rows.join('') + step('Total', `${S(R2, pl)} · ${S(P2, cost ? pl / cost : 0)}`),
         'Left out: Renda fixa and Caixa (no purchase price), assets with no average price, the BTC starting balance, dividends received and gains from past sales. Price only: the cost is converted at today\'s rate.');
     },
@@ -3265,6 +3324,7 @@ const studyOn = () => !!DB && (DB.settings.study ?? PREVIEW);
   ];
   document.addEventListener('click', (e) => {
     if (!studyOn() || !document.getElementById('app') || document.getElementById('app').classList.contains('hidden')) return;
+    if (e.target.closest('.sim-lk')) return;   // "E se…?" sits inside the Resultado da carteira line: it keeps its own action
     for (const [sel, k] of MAP) { const el = e.target.closest(sel); if (el && X[k]) { e.preventDefault(); e.stopPropagation(); try { X[k](el); } catch (err) { console.warn('explain', k, err); } return; } }
   }, true);
 

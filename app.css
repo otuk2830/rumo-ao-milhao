@@ -1171,3 +1171,58 @@ body.glassy main{padding-bottom:calc(var(--safe-b) + 88px)}
 .gwrap{gap:8px}
 .prng{margin:6px 0 0}
 .gtwo2 .gt2{padding:10px 14px}
+
+/* ===== Design review (Dec 2026), other tabs + colours — design only ===== */
+/* ===== Design review (Dec 2026): quieter look + review palette — design only ===== */
+html.dark{--g-bg:#0D0F10; --g-card:#191C1E; --g-card2:#191C1E; --g-bd:#2B2E31; --g-hi:rgba(255,255,255,.05); --g-ink:#F2F2F0; --g-mut:#A1A5AB;
+  --g-track:#2B2E31; --g-acc1:#E2D2B2; --g-acc2:#D6C19A; --g-glow1:rgba(255,214,170,.054); --g-glow2:rgba(120,210,190,.036); --g-glow3:rgba(255,255,255,.018);
+  --green:#8BC9AD; --red:#E68B85; --g-sheet:rgba(25,28,30,.97)}
+:root{--g-glow1:rgba(214,170,110,.09); --g-glow2:rgba(90,180,160,.054); --g-mut:rgba(28,27,25,.66)}
+html.dark .gl{background:var(--g-card); box-shadow:none}
+html.dark .dchip.pos, html.dark .mchip.pos{background:rgba(139,201,173,.14); color:#8BC9AD} html.dark .dchip.neg, html.dark .mchip.neg{background:rgba(230,139,133,.14); color:#E68B85}
+html.dark .gbtn, html.dark .sheet .btn.primary, html.dark .gtry button.on{background:#D6C19A}
+.gl, .gtot, .gk, .pv, .gpb, .gvs{font-variant-numeric:tabular-nums}
+.gm-add{background:none; border:0; color:var(--g-acc2); font:inherit; font-size:13px; cursor:pointer; padding:0}
+/* Registrar */
+.ev-fixrow{display:flex; align-items:center; gap:12px; width:100%; margin-top:10px; padding:13px 14px; border-radius:14px; border:1px solid var(--g-bd); background:var(--g-card); color:var(--g-ink); font:inherit; font-size:15px; text-align:left; cursor:pointer}
+.ev-fixrow svg{color:var(--g-mut)} .ev-fixrow span:nth-child(2){flex:1}
+.ev-gh{display:flex; justify-content:space-between; align-items:baseline} .ev-gh a{font-size:13px; color:var(--g-acc2)}
+.ev-r2{display:flex; align-items:center; gap:12px; width:100%; background:none; border:0; border-top:1px solid var(--g-bd); padding:12px 0; color:var(--g-ink); font:inherit; text-align:left; cursor:pointer}
+.au-ult .ev-r2:first-child{border-top:0}
+.ev-ic{flex:none; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; background:var(--g-hi); color:var(--g-acc2)} .ev-ic svg{width:18px; height:18px}
+.ev-t{flex:1; min-width:0; font-size:14.5px} .ev-t small{display:block; font-size:12px; color:var(--g-mut); margin-top:2px}
+.toast.act{display:flex; align-items:center; gap:14px} .toast-act{background:none; border:0; color:inherit; font:inherit; font-weight:700; text-decoration:underline; text-underline-offset:3px; padding:0; cursor:pointer; pointer-events:auto}
+.toast.act{pointer-events:auto}
+.ev-tile{flex-direction:row; align-items:center; gap:10px; padding:12px 12px; font-size:14.5px} .ev-tile svg{width:20px; height:20px; flex:none}
+/* Histórico */
+.hmode{display:grid; grid-template-columns:repeat(3,1fr); border:1px solid var(--g-bd); border-radius:999px; padding:3px; margin-bottom:12px}
+.hmode button{background:none; border:0; color:var(--g-mut); font:inherit; font-size:13px; padding:7px 0; border-radius:999px; cursor:pointer} .hmode button.on{background:var(--g-acc2); color:#141414; font-weight:600}
+.hh .gll{display:flex; align-items:center; gap:4px} .hh-v{display:block; font-size:28px; font-weight:600; margin:4px 0 2px; font-variant-numeric:tabular-nums} .hh-s{display:block; font-size:12px; color:var(--g-mut)}
+.hpl{position:relative; height:80px; margin:14px 0 0} .hpl svg{position:absolute; inset:0; width:100%; height:100%}
+.hpl-dots{position:absolute; inset:0; display:grid} .hpl-dots button{position:relative; background:none; border:0; padding:0; cursor:pointer} .hpl-dots button:disabled{cursor:default}
+.hpl-dots i{position:absolute; left:50%; width:7px; height:7px; margin:-3.5px 0 0 -3.5px; border-radius:50%; background:var(--g-acc2)}
+.hpl-l{display:grid; font-size:11px; color:var(--g-mut); text-align:center; margin-top:6px}
+/* Dividendos */
+.dv-next{display:flex; justify-content:space-between; font-size:12.5px; color:var(--g-mut); margin-top:6px} .dv-next b{color:var(--g-ink); font-weight:500}
+.dvb{display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:5px; margin:14px 0 4px}
+.dvc{display:flex; flex-direction:column; align-items:stretch; gap:4px; background:none; border:0; padding:0; font:inherit; color:var(--g-mut); cursor:pointer}
+.dvt{position:relative; height:90px} .dvt s, .dvt i{position:absolute; bottom:0; left:0; right:0; border-radius:4px}
+.dvt s{background:var(--g-track)} .dvt i{left:18%; right:18%; background:var(--g-acc2)}
+.dvc.cur i{opacity:.5} .dvc.sel small{color:var(--g-ink); font-weight:600} .dvc small{font-size:11px; text-align:center}
+.dv-selv{font-size:12.5px; color:var(--g-mut); text-align:center; margin-top:6px} .dv-selv b{color:var(--g-ink)}
+/* Carteira */
+.cw-al{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; padding-top:12px; border-top:1px solid var(--g-bd)}
+.cw-al small{display:block; font-size:12px; color:var(--g-mut)} .cw-al b{font-size:17px; font-weight:600; font-variant-numeric:tabular-nums}
+.cw-tools{display:grid; grid-template-columns:1fr auto; gap:8px; margin:10px 0 4px}
+.cw-tools input, .cw-tools select{background:var(--g-hi); border:1px solid var(--g-bd); color:var(--g-ink); border-radius:12px; padding:9px 12px; font:inherit; font-size:16px; min-width:0}
+.cw-tools select{font-size:14px}
+.arow .av, .arow .avatar{flex:none; margin-right:10px}
+.cw-more{display:flex; justify-content:space-between; align-items:center; font-size:14px; color:var(--g-ink)}
+.arow .av{background:var(--g-hi) !important; color:var(--g-acc2); width:34px; height:34px; font-size:12px}
+.arow .al{flex:1; min-width:0} .arow .al .s{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+
+/* Últimas movimentações: title, account · date, amount on the right */
+.ev-r2{padding:11px 0}
+.ev-ic{border-radius:12px; width:40px; height:40px; background:var(--g-hi); color:var(--g-acc2)} .ev-ic.pos{color:var(--green)} .ev-ic.neg{color:var(--red)}
+.ev-t b{display:block; font-weight:600; font-size:14.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis} .ev-t small{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.ev-amt{flex:none; font-weight:600; font-size:14.5px; font-variant-numeric:tabular-nums; color:var(--g-ink)} .ev-amt.pos{color:var(--green)} .ev-amt.neg{color:var(--red)}
