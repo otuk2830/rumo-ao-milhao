@@ -4,7 +4,7 @@
 'use strict';
 
 const APP_ID = 'rumo-ao-milhao';
-const APP_VERSION = '11.7';
+const APP_VERSION = '11.8';
 document.addEventListener('touchstart', () => {}, { passive: true }); // lets iPhone show the pressed state
 const K_META = 'rumo.meta.v1';   // { salt }
 const K_DATA = 'rumo.data.v1';   // { iv, ct }  (encrypted app data)
@@ -37,6 +37,7 @@ const gbp = (v, d = 0) => '£ ' + (d ? nf2 : nf0).format(v || 0);
 const usd = (v, d = 0) => 'US$ ' + (d ? nf2 : nf0).format(v || 0);
 const pct = (v) => (v * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';   // all percentages: 2 decimals
 const pctS = (v) => (v * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';   // daily moves: always 2 decimals (−0,04%, +1,23%)
+const pct1 = (v) => (v * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';   // Alocação: 1 decimal, rounded (10,66% → 10,7%)
 const signed = (s, v) => (v > 0 ? '+' : v < 0 ? '−' : '') + s(Math.abs(v));
 const num = (x) => (typeof x === 'number' && isFinite(x) ? x : 0);
 const tickOk = (s) => String(s ?? '').trim().toUpperCase().replace(/[^A-Z0-9.\-_:^]/g, '');   // ticker symbols: letters, digits and . - _ : ^ only
@@ -1822,7 +1823,7 @@ function vPainel() {
   const GO = { acoes: "ATV.seg='acoes';location.hash='#ativos'", fiis: "ATV.seg='fiis';location.hash='#ativos'", stocks: "ATV.seg='stocks';location.hash='#ativos'", crypto: "location.hash='#cripto'", rf: "location.hash='#atualizar'", caixa: "location.hash='#atualizar'" };
   const cats = [...P.alloc.map((a) => ({ k: a.k, n: a.k === 'crypto' ? 'Cripto' : a.n, v: a.v, cur: a.cur, tgt: a.tgt })), { k: 'caixa', n: 'Caixa', v: num(DB.balances.caixa), cur: null, tgt: null }].sort((x, y) => y.v - x.v);
   const nx = P.alloc.find((a) => a.n === P.next.n);
-  const alocRows = () => `     ${cats.map((c) => `<div class="grow click" onclick="closeSheet();${GO[c.k]}"><div class="grl"><span class="gdot" style="background:${GC[c.k]}"></span><span class="gn">${c.n}</span><span class="gvs money">${CV(c.v)}</span><span class="gpb">${pct(P.total ? c.v / P.total : 0).replace(/(\d),(\d)\d%/, '$1,$2%')}</span><span class="gch">›</span></div>
+  const alocRows = () => `     ${cats.map((c) => `<div class="grow click" onclick="closeSheet();${GO[c.k]}"><div class="grl"><span class="gdot" style="background:${GC[c.k]}"></span><span class="gn">${c.n}</span><span class="gvs money">${CV(c.v)}</span><span class="gpb">${pct1(P.total ? c.v / P.total : 0)}</span><span class="gch">›</span></div>
        ${c.cur !== null ? `<div class="gbl"><div class="gtrk"><i style="width:${Math.min(100, (c.cur / 0.5) * 100).toFixed(1)}%;background:${GC[c.k]}"></i><span style="left:${Math.min(100, (c.tgt / 0.5) * 100).toFixed(1)}%"></span></div><span class="gtl1 ${c.cur < c.tgt ? 'gbelow' : ''}">${c.cur < c.tgt ? `faltam <span class="money">${CV(c.tgt * (P.total - num(DB.balances.caixa)) - c.v)}</span>` : 'acima da meta'}</span></div>` : '<div class="gbl"><span class="gtl1">fora das metas</span></div>'}</div>`).join('')}
 `;
   const msL = (v) => (v >= 1e6 ? (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' mi' : nf0.format(v / 1000) + ' mil');
@@ -1889,7 +1890,7 @@ function vPainel() {
      ${(() => { const T = P.total || 1; let acc = 0; const RR = 38, CC = 2 * Math.PI * RR;
        const arcs = cats.filter((c) => c.v > 0).map((c) => { const f = c.v / T, seg = `<circle cx="50" cy="50" r="${RR}" fill="none" stroke="${GC[c.k]}" stroke-width="13" stroke-dasharray="${Math.max(0, f * CC - 1.5).toFixed(2)} ${CC.toFixed(2)}" stroke-dashoffset="${(-acc * CC).toFixed(2)}" transform="rotate(-90 50 50)"/>`; acc += f; return seg; }).join('');
        return `<div class="gdon"><svg viewBox="0 0 100 100" width="104" height="104" aria-hidden="true"><circle cx="50" cy="50" r="${RR}" fill="none" stroke="var(--g-track)" stroke-width="13"/>${arcs}<text x="50" y="49" text-anchor="middle" class="gdon-n">${cats.filter((c) => c.v > 0).length}</text><text x="50" y="62" text-anchor="middle" class="gdon-l">classes</text></svg>
-         <div class="gdon-leg">${cats.map((c) => `<div class="click" onclick="${GO[c.k]}"><span class="gdot" style="background:${GC[c.k]}"></span><span class="gn">${c.n}</span><small>${c.tgt !== null ? 'meta ' + Math.round(c.tgt * 100) + '%' : ''}</small><b>${pct(P.total ? c.v / P.total : 0).replace(/(\d),(\d)\d%/, '$1,$2%')}</b></div>`).join('')}</div></div>`; })()}
+         <div class="gdon-leg">${cats.map((c) => `<div class="click" onclick="${GO[c.k]}"><span class="gdot" style="background:${GC[c.k]}"></span><span class="gn">${c.n}</span><small>${c.tgt !== null ? 'meta ' + Math.round(c.tgt * 100) + '%' : ''}</small><b>${pct1(P.total ? c.v / P.total : 0)}</b></div>`).join('')}</div></div>`; })()}
    </div>
 
    ${divCard}
