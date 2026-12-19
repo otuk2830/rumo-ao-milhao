@@ -25,7 +25,7 @@
 <link rel="apple-touch-icon" href="icon-rumo-180.png">
 <link rel="icon" href="icon-rumo-192.png">
 <style>/* paint the app colour at once, so there is no white flash before the stylesheet loads */html,body{background:#0A0A0B;margin:0}html:not(.dark),html:not(.dark) body{background:#EFECE6}</style>
-<link rel="stylesheet" href="app.css?v=11.5">
+<link rel="stylesheet" href="app.css?v=11.6">
 <script>/* theme before paint (not sensitive, kept outside the encrypted data) */
 (function(){var t='auto';try{t=localStorage.getItem('rumo.theme')||'auto'}catch(e){}
 var d=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);try{var mt=document.getElementById('m-theme');if(mt)mt.setAttribute('content',d?'#0A0A0B':'#EFECE6');if(!d){var sb=document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]');if(sb)sb.setAttribute('content','default')}}catch(e){}try{if(localStorage.getItem('rumo.hide')==='1')document.documentElement.classList.add('priv')}catch(e){}})();</script>
@@ -64,6 +64,7 @@ var d=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matche
       <div class="top-sub" id="top-sub"></div>
     </div>
     <div class="top-actions">
+      <button class="icon-btn" id="btn-org" aria-label="Organizar esta página" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <button class="icon-btn" id="btn-refresh" aria-label="Atualizar preços"><svg class="ic-spin" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button class="icon-btn" id="btn-eye" aria-label="Esconder valores"></button>
       <button class="icon-btn" id="btn-lock" aria-label="Bloquear"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
@@ -84,6 +85,6 @@ var d=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matche
 <div id="toast" class="toast hidden"></div>
 <input type="file" id="file-in" accept=".json,application/json" class="hidden">
 
-<script src="app.js?v=11.5"></script>
+<script src="app.js?v=11.6"></script>
 </body>
 </html>

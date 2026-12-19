@@ -4,7 +4,7 @@
 'use strict';
 
 const APP_ID = 'rumo-ao-milhao';
-const APP_VERSION = '11.5';
+const APP_VERSION = '11.6';
 document.addEventListener('touchstart', () => {}, { passive: true }); // lets iPhone show the pressed state
 const K_META = 'rumo.meta.v1';   // { salt }
 const K_DATA = 'rumo.data.v1';   // { iv, ct }  (encrypted app data)
@@ -1555,7 +1555,8 @@ function render() {
   document.body.classList.add('glassy');   // the whole app uses the glass style
   ({ painel: vPainel, atualizar: vAtualizar, historico: vHistorico, dividendos: vDividendos, cripto: vCripto, ativos: vAtivos, ajustes: vAjustes })[r]();
   { const w = $('#view .gwrap'); if (w) { applyOrder(w, { painel: 'painel', atualizar: 'atualizar', dividendos: 'dividendos' }[r]);
-    if (PAGE_SECS[r] && !w.querySelector('.lo-link')) { const a = document.createElement('button'); a.className = 'lo-link'; a.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Organizar esta página'; a.onclick = () => openLayout(r); w.appendChild(a); } } }
+  } }
+  { const ob = $('#btn-org'); if (ob) { ob.style.display = PAGE_SECS[r] ? '' : 'none'; ob.onclick = () => openLayout(r); } }   // ≡ in the top bar: Organizar esta página
   if (r !== LAST_R) { const v = $('#view'); v.classList.remove('vfade'); void v.offsetWidth; v.classList.add('vfade'); LAST_R = r; }
 }
 let LAST_R = null;

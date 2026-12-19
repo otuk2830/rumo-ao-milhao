@@ -1164,3 +1164,10 @@ html.priv .hm-v{filter:blur(9px)}
 .gdon-leg b{min-width:46px; text-align:right}
 .gdon-leg small:empty{display:block}
 html:not(.dark) .gtabs i.on{background:var(--g-card); color:var(--g-ink); border-color:var(--g-acct)}
+
+/* ≡ Organizar in the top bar; space under the last box only clears the bottom bar; Painel a little tighter so it fits one screen */
+main{min-height:0}   /* was screen height − 70px, which forgot the iPhone's top area, so every tab could scroll ~80px even when everything fitted */
+body.glassy main{padding-bottom:calc(var(--safe-b) + 88px)}
+.gwrap{gap:8px}
+.prng{margin:6px 0 0}
+.gtwo2 .gt2{padding:10px 14px}
