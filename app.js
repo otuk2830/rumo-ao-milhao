@@ -4,7 +4,7 @@
 'use strict';
 
 const APP_ID = 'rumo-ao-milhao';
-const APP_VERSION = '11.8';
+const APP_VERSION = '11.9';
 document.addEventListener('touchstart', () => {}, { passive: true }); // lets iPhone show the pressed state
 const K_META = 'rumo.meta.v1';   // { salt }
 const K_DATA = 'rumo.data.v1';   // { iv, ct }  (encrypted app data)
@@ -1090,7 +1090,30 @@ async function autoCloseMonth() {
   const e2 = DB.history.find((x) => x.month === m);
   toast(`✓ ${ymLong(m)} fechado sozinho com os valores de ${dmy(last.d)}${e2.aporteGBP === null || e2.aporteGBP === undefined ? ' — informe o aporte do mês em Histórico' : ''}`, 6000);
 }
+// iOS home-screen app bug: after the Face ID / passkey sheet (or the keyboard) closes, iOS can leave the app's screen
+// ~59 pt shorter than the phone (window.innerHeight 932 → 873), so the bottom bar floats too high until you scroll.
+// This only acts when the screen is detected as shrunk: it makes iOS measure the screen again (the same thing a scroll does).
+const VH = { max: 0, busy: false };
+const vhFull = () => Math.max(VH.max, (matchMedia('(display-mode: standalone)').matches && screen.height > screen.width) ? screen.height : 0);
+function vhHeal(tries = 2) {
+  if (window.innerWidth > window.innerHeight) return;   // portrait only
+  VH.max = Math.max(VH.max, window.innerHeight);
+  if (VH.busy || vhFull() - window.innerHeight <= 4) return;
+  VH.busy = true; const app = document.getElementById('app'), y = window.scrollY;
+  if (app) { app.style.display = 'none'; void app.offsetHeight; app.style.display = ''; }
+  setTimeout(() => {
+    if (vhFull() - window.innerHeight > 4) {   // still short: a tiny scroll down and back, which is what fixes it by hand
+      const h = document.documentElement; h.style.minHeight = 'calc(100vh + 2px)'; window.scrollTo(0, y + 1);
+      requestAnimationFrame(() => { window.scrollTo(0, y); h.style.minHeight = ''; VH.busy = false; if (tries > 1) setTimeout(() => vhHeal(tries - 1), 300); });
+    } else VH.busy = false;
+  }, 150);
+}
+addEventListener('resize', () => setTimeout(() => vhHeal(), 200));
+addEventListener('pageshow', () => setTimeout(() => vhHeal(), 300));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => vhHeal(), 400); });
+document.addEventListener('focusout', () => setTimeout(() => vhHeal(), 200));
 async function enterApp() {
+  setTimeout(() => vhHeal(), 350); setTimeout(() => vhHeal(), 1200);
   $('#lock').classList.add('hidden'); $('#welcome').classList.add('hidden'); $('#app').classList.remove('hidden');
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   render();
@@ -2362,7 +2385,10 @@ function vDividendos() {
   </div>`;
   { const sv = $('#dv-selv'); if (sv) { const V = JSON.parse(sv.dataset.v), py = (() => { const y = yrs.includes(DYEAR) ? DYEAR : yrs[yrs.length - 1], yi = yrs.indexOf(y); return yi > 0 ? yrs[yi - 1] : null; })();
     $$('#view .dvc').forEach((b) => (b.onclick = () => { $$('#view .dvc').forEach((x) => x.classList.toggle('sel', x === b)); const [n, v, pv] = V[Number(b.dataset.dvi)]; sv.innerHTML = `${n}: <b>${v === null ? '—' : brl(v)}</b>${py ? ` · ${py}: ${brl(pv)}` : ''}`; })); } }
-  $$('#view [data-dy]').forEach((b) => (b.onclick = () => { DYEAR = b.dataset.dy; const y0 = scrollY; render(); scrollTo(0, y0); }));
+  $$('#view [data-dy]').forEach((b) => (b.onclick = () => { DYEAR = b.dataset.dy; DYSX = $('#view .dyc')?.scrollLeft || 0; const y0 = scrollY; render(); scrollTo(0, y0); }));
+  requestAnimationFrame(() => { const r = $('#view .dyc'), on = r && r.querySelector('.on'); if (r) {   // year chips keep their side-scroll after a tap, and the chosen year is always in view (after the cards are put in order)
+      r.scrollLeft = DYSX; if (on) { const a = r.getBoundingClientRect(), c = on.getBoundingClientRect(); if (c.left < a.left || c.right > a.right - 24) r.scrollLeft += c.left - a.left - 8; }
+      r.addEventListener('scroll', () => { DYSX = r.scrollLeft; }, { passive: true }); } });
   requestAnimationFrame(() => { const dm = $('#dmrow'); if (dm) dm.scrollLeft = dm.scrollWidth; });   // newest at the right; swipe for older ones
   wireDivList();
   const quemSheet = () => openSheet(`<h3>Quem mais paga</h3><div class="hy dv-rk">${[['mes', 'Este mês'], ['12m', '12 meses'], ['all', 'Sempre']].map(([v, l]) => `<button class="${rk === v ? 'on' : ''}" data-rk="${v}">${l}</button>`).join('')}</div>
@@ -2431,6 +2457,7 @@ function vCripto() {
   $('#c-add').onclick = (e) => { e.preventDefault(); location.hash = '#atualizar'; setTimeout(() => whatHappened(), 350); };
   $$('#view .item').forEach((el) => (el.onclick = () => editOp(el.dataset.id, true)));   // view only; changes go through Novo registro
 }
+let DYSX = 0;   // Renda mensal: how far the year chips are scrolled sideways
 let DYEAR = null;   // Dividendos → Por ano: the year being shown (this session)
 let CLOG_ALL = false;   // crypto log: last 10 until you tap Ver todos (this session)
 // Lucro na carteira (was "Lucro total"): every asset and coin with an average price, against what it cost (the line under the Painel chart)
