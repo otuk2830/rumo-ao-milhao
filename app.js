@@ -4,7 +4,7 @@
 'use strict';
 
 const APP_ID = 'rumo-ao-milhao';
-const APP_VERSION = '11.11';
+const APP_VERSION = '11.12';
 document.addEventListener('touchstart', () => {}, { passive: true }); // lets iPhone show the pressed state
 const K_META = 'rumo.meta.v1';   // { salt }
 const K_DATA = 'rumo.data.v1';   // { iv, ct }  (encrypted app data)
@@ -1538,6 +1538,15 @@ function editAsset(id, cls) {
 /* ---------------- rendering ---------------- */
 const TITLES = { painel: 'Painel', atualizar: 'Registrar', historico: 'Histórico', dividendos: 'Dividendos', cripto: 'Cripto', ativos: 'Carteira', ajustes: 'Ajustes' };
 function route() { return (location.hash || '#painel').slice(1); }
+// Painel fills the screen: the Patrimônio chart takes whatever space is left above the bottom bar (34–170 px), so the boxes end just above it on any phone. Design only.
+function fitPainel() {
+  if (route() !== 'painel') return; const sv = document.querySelector('#gpg [data-k="pat"] .gspark .spark'), v = $('#view'), nav = document.querySelector('nav.tabs');
+  if (!sv || !v || !nav || window.scrollY > 2) return;
+  const last = [...v.querySelectorAll(':scope > *')].filter((e) => e.offsetHeight).pop(); if (!last) return;
+  const room = nav.getBoundingClientRect().top - 12 - last.getBoundingClientRect().bottom, cur = sv.getBoundingClientRect().height;
+  const h = Math.max(34, Math.min(170, Math.floor(cur + room))); if (Math.abs(h - cur) >= 1) sv.style.height = h + 'px';
+}
+{ let ft = null; addEventListener('resize', () => { clearTimeout(ft); ft = setTimeout(fitPainel, 120); }); }
 window.addEventListener('hashchange', () => { const fe = document.activeElement; if (fe && fe.blur && fe !== document.body) fe.blur();   // commit a box you were typing in before the tab changes (iPhone keeps focus)
   if (DB) render(); window.scrollTo(0, 0); });
 // header line: how long ago the prices were fetched
@@ -1910,6 +1919,7 @@ function vPainel() {
     if (PG_I >= N) PG_I = 0;
     const place = () => { g.style.scrollSnapType = 'none'; g.scrollLeft = PG_I * W(); g.offsetWidth; g.style.scrollSnapType = ''; };
     place(); mark(PG_I); requestAnimationFrame(place);
+    requestAnimationFrame(fitPainel); document.fonts && document.fonts.ready.then(fitPainel);
     g.addEventListener('scroll', () => { PG_I = at(); mark(PG_I); }, { passive: true });
     if (window.ResizeObserver) { let lw = g.clientWidth; new ResizeObserver(() => { if (g.clientWidth !== lw) { lw = g.clientWidth; place(); } }).observe(g); }
     // the dots scroll natively (smooth); if a swipe that started on them spills over to the cards, the cards are put straight back

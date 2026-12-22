@@ -1231,3 +1231,4 @@ html.dark .gbtn, html.dark .sheet .btn.primary, html.dark .gtry button.on{backgr
    until you scroll. Every page is now at least 1 px taller than the screen, as all pages were before 11.6 — so the Painel
    still looks like it doesn't scroll, but iOS keeps the bar in place. */
 html{min-height:calc(100vh + 1px)}
+.gcrows{margin:auto 0}   /* Cripto card: when the Painel grows to fill the screen, the coin list sits in the middle instead of being pushed to the bottom */
