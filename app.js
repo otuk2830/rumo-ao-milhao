@@ -4,7 +4,7 @@
 'use strict';
 
 const APP_ID = 'rumo-ao-milhao';
-const APP_VERSION = '11.14';
+const APP_VERSION = '11.15';
 document.addEventListener('touchstart', () => {}, { passive: true }); // lets iPhone show the pressed state
 const K_META = 'rumo.meta.v1';   // { salt }
 const K_DATA = 'rumo.data.v1';   // { iv, ct }  (encrypted app data)
@@ -1566,7 +1566,7 @@ function fitPainel() {   // the spare space is shared: half makes the Alocação
     sv.style.height = ''; rows.forEach((r) => (r.style.minHeight = '')); if (dn) { dn.setAttribute('width', 104); dn.setAttribute('height', 104); } chartFill(); }
   FITC = { k: FITK(), h: sv.style.height, rows: rows.map((r) => r.style.minHeight), z: dn ? dn.getAttribute('width') : null }; try { localStorage.setItem('rumo.fit', JSON.stringify(FITC)); } catch (e) {}
 }
-{ let ft = null; addEventListener('resize', () => { clearTimeout(ft); ft = setTimeout(fitPainel, 120); }); }
+{ let ft = null; addEventListener('resize', () => { clearTimeout(ft); ft = setTimeout(() => { fitPainel(); fitReg(); }, 120); }); }
 window.addEventListener('hashchange', () => { const fe = document.activeElement; if (fe && fe.blur && fe !== document.body) fe.blur();   // commit a box you were typing in before the tab changes (iPhone keeps focus)
   if (DB) render(); window.scrollTo(0, 0); });
 // header line: how long ago the prices were fetched
@@ -1743,7 +1743,7 @@ function doneTick() {
 const LAYOUT = {
   painel_top: { t: 'Painel · cartões que deslizam', it: [['pat', 'Patrimônio'], ['rumo', 'Rumo a R$ 1 milhão'], ['cripto', 'Cripto']] },
   painel: { t: 'Painel · abaixo dos cartões', it: [['div', 'Dividendos e retorno'], ['onde', 'Alocação']] },
-  atualizar: { t: 'Registrar', it: [['mes', 'Resumo do mês'], ['act', 'Registrar'], ['ult', 'Últimos registros'], ['saldos', 'Saldos e preços']] },
+  atualizar: { t: 'Registrar', it: [['mes', 'Resumo do mês'], ['act', 'Registrar'], ['saldos', 'Movimentações e saldos']] },
   dividendos: { t: 'Dividendos', it: [['vida', 'Recebidos desde o início'], ['doze', 'Últimos 12 meses'], ['tabela', 'Renda mensal'], ['quem', 'Quem mais paga'], ['ultimos', 'Últimos pagamentos']] },
 };
 const PAGE_SECS = { painel: ['painel_top', 'painel'], atualizar: ['atualizar'], dividendos: ['dividendos'] };
@@ -2134,12 +2134,12 @@ function vAtualizar() {
 
    <div data-k="act">${evTiles()}</div>
 
-   ${(() => { const all = DB.evLog || [], L3 = [...all].sort((x, y) => y.at.localeCompare(x.at)).slice(0, 3); return L3.length ? `<div data-k="ult"><div class="ev-gh"><span class="ev-g">Últimas movimentações</span>${all.length > 3 ? `<a href="#" id="f-evall">Ver todas</a>` : ''}</div><div class="gl au-ult">${L3.map(evRow2).join('')}</div></div>` : ''; })()}
 
-   <div data-k="saldos"><div class="ev-g">Saldos e preços</div>
-   <div class="gl au-fold${ATU.fold ? ' open' : ''}">
-   <button class="au-fh" id="f-fold"><span><b>${ATU.fold ? 'Saldos que você digita' : 'T212 caixa, Renda fixa, Caixa · câmbio'}</b>${ATU.fold ? '' : `<small>${s5 ? 'preços atualizados ' + (fmtDate(p.updatedAt).split(' ')[1] || '') : '<span class="au-due">preços antigos</span>'}</small>`}</span><span class="gch au-fc">${ATU.fold ? '⌃' : '⌄'}</span></button>
-   ${ATU.fold ? `<div>
+   <div data-k="saldos"><div class="au-two2">
+     ${(() => { const all = DB.evLog || [], td = today(), nT = all.filter((e) => e.date === td).length; return `<button class="au-mini" id="f-evall2"><span class="au-mt">${EV_I('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>')}<span>Movimentações</span><span class="gch">›</span></span><small>${nT ? nT + ' hoje · ver todas' : all.length ? all.length + (all.length === 1 ? ' registro' : ' registros') : 'nenhuma ainda'}</small></button>`; })()}
+     <button class="au-mini${ATU.fold ? ' on' : ''}" id="f-fold"><span class="au-mt">${EV_I('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>')}<span>Saldos e preços</span><span class="gch au-fc">${ATU.fold ? '⌃' : '›'}</span></span><small>${s5 ? 'atualizado ' + (fmtDate(p.updatedAt).split(' ')[1] || '') : '<span class="au-due">preços antigos</span>'}</small></button>
+   </div>
+   ${ATU.fold ? `<div class="gl au-fold open"><div class="au-fh2"><b>Saldos que você digita</b></div><div>
      ${bal('Trading 212 · caixa', 't212cash', 'GBP')}${bal('Renda fixa Brasil', 'rfBrasil', 'BRL')}${bal('Caixa', 'caixa', 'BRL')}
      ${!au.acoes ? bal('Ações', 'acoes', 'BRL') : ''}${!au.fiis ? bal('FIIs', 'fiis', 'BRL') : ''}${!au.stocks ? bal('Pie Stocks', 'pieStocks', 'GBP') + bal('Pie REITs', 'pieReits', 'GBP') + bal("Pie ETF's", 'pieEtfs', 'GBP') : ''}
    </div>
@@ -2152,8 +2152,8 @@ function vAtualizar() {
      <div class="au-row click" onclick="location.hash='#cripto'"><span>Cripto</span><b class="money">${brl(P.v.crypto)}</b><span class="gch">›</span></div>
      <div id="fx-box" class="${FXEDIT ? 'au-fx' : 'hidden'}">${fieldRow('Libra → Real', 'p.gbpbrl', p.gbpbrl)}${fieldRow('Dólar → Real', 'p.usdbrl', p.usdbrl)}${COINS.map((c) => fieldRow(c.k + ' (US$)', 'p.' + c.k, p[c.k])).join('')}</div>
      <div class="au-two" style="grid-template-columns:1fr"><button class="gbtn2" id="f-fxedit">${FXEDIT ? '✓ Pronto' : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg> Corrigir à mão'}</button></div>
-   </div>` : ''}
-   </div></div>
+   </div></div>` : ''}
+   </div>
 
    ${isNow ? '' : `<button class="gbtn2 au-save" id="f-save">Salvar ${mN.toLowerCase()}</button>
    <div class="gll" style="text-align:center;margin-top:-4px">O app não conseguiu fechar ${mN.toLowerCase()} sozinho (não foi aberto nos últimos dias do mês). Salve agora.</div>`}
@@ -2164,6 +2164,8 @@ function vAtualizar() {
   evWire($('#view'));
   $$('#view .au-ult [data-evd]').forEach((x) => (x.onclick = () => evDetail(x.dataset.evd)));
   $('#f-evall') && ($('#f-evall').onclick = (e) => { e.preventDefault(); evAll(closeSheet); });
+  $('#f-evall2') && ($('#f-evall2').onclick = () => evAll(closeSheet));
+  fitRegApply() || requestAnimationFrame(fitReg); document.fonts && document.fonts.ready.then(fitReg); setTimeout(fitReg, 700);
   $('#f-fold') && ($('#f-fold').onclick = () => { ATU.fold = !ATU.fold; render(); });
   $('#f-ap-all') && ($('#f-ap-all').onclick = (e) => { e.preventDefault(); openApList(); });
   $('#f-ap0') && ($('#f-ap0').onclick = async (e) => { e.preventDefault(); e.stopPropagation(); d.aporteGBP = 0; ATU.open = 0; await save(); render(); });
@@ -2989,6 +2991,19 @@ const EV_IC = {
     move: '<path d="M4 8h15l-3.5-3.5M20 16H5l3.5 3.5"/>',
     spend: '<path d="M7 17 17 7M9 7h8v8"/>',
     fix: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>' };
+const FITRK = () => `${screen.width}x${screen.height}/${innerWidth}/${document.querySelector('#view [data-k="mes"]') ? 1 : 0}`;
+let FITR = null; try { FITR = JSON.parse(localStorage.getItem('rumo.fitr') || 'null'); } catch (e) {}
+function fitRegApply() { const w = document.querySelector('#view .au'), T = [...document.querySelectorAll('#view .au .ev-tile')]; if (!FITR || FITR.k !== FITRK() || ATU.fold || !T.length || !w) return false;
+  w.classList.toggle('tall', !!FITR.tall); T.forEach((t) => (t.style.minHeight = FITR.h)); return true; }
+function fitReg() {   // the 8 buttons grow to fill the screen; with room to spare they show the icon on top (only when everything fits — with Saldos open the page scrolls as before)
+  if (route() !== 'atualizar' || window.scrollY > 2) return; const v = $('#view'), w = v.querySelector('.au'), nav = document.querySelector('nav.tabs'), T = [...v.querySelectorAll('.au .ev-tile')]; if (!T.length || !nav || !w) return;
+  w.classList.remove('tall'); T.forEach((t) => (t.style.minHeight = '')); if (ATU.fold) return;
+  const last = [...v.querySelectorAll('.au > *')].filter((e) => e.offsetHeight).pop(); if (!last) return;
+  const top = () => nav.getBoundingClientRect().top - 12, grow = () => { const room = Math.floor(top() - fitBottom(last)); if (room < 4) return; const h = Math.round(T[0].getBoundingClientRect().height + Math.min(60, Math.floor(room / 4))) + 'px'; T.forEach((t) => (t.style.minHeight = h)); };
+  if ((top() - fitBottom(last)) / 4 >= 28) { w.classList.add('tall'); if (fitBottom(last) > top()) w.classList.remove('tall'); }
+  grow(); if (fitBottom(last) > top()) T.forEach((t) => (t.style.minHeight = ''));
+  FITR = { k: FITRK(), tall: w.classList.contains('tall'), h: T[0].style.minHeight }; try { localStorage.setItem('rumo.fitr', JSON.stringify(FITR)); } catch (e) {}
+}
 function evTiles() {
   const I = EV_I, IC = EV_IC;
   const it = (k, t, wide) => `<button class="ev-tile${wide ? ' wide' : ''}" data-ev="${k}">${I(IC[k])}<span>${t}</span></button>`;
