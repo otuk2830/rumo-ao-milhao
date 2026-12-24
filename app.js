@@ -4,7 +4,7 @@
 'use strict';
 
 const APP_ID = 'rumo-ao-milhao';
-const APP_VERSION = '11.15';
+const APP_VERSION = '11.16';
 document.addEventListener('touchstart', () => {}, { passive: true }); // lets iPhone show the pressed state
 const K_META = 'rumo.meta.v1';   // { salt }
 const K_DATA = 'rumo.data.v1';   // { iv, ct }  (encrypted app data)
@@ -2123,13 +2123,16 @@ function vAtualizar() {
   const dvL = (DB.divLog || []).filter((e) => e.date.slice(0, 7) === d.month), dvR = dvL.length ? dvL.reduce((t, e) => t + num(e.amount) * (e.cur === 'GBP' ? num(e.g || p.gbpbrl) : e.cur === 'USD' ? num(e.u || p.usdbrl) : 1), 0) : dvTot;
   const autoRow = (lab, cls) => `<div class="au-row click" onclick="ATV.seg='${cls}';location.hash='#ativos'"><span>${lab}</span><b>${brl(classTotal(cls))}</b><span class="gch">›</span></div>`;
   const endD = (() => { const n = ymAdd(d.month, 1); return '1º de ' + MONTHS[Number(n.slice(5)) - 1].toLowerCase(); })();
+  let rc = 'BRL'; try { rc = { BRL: 1, GBP: 1, USD: 1 }[localStorage.getItem('rumo.cur')] ? localStorage.getItem('rumo.cur') : 'BRL'; } catch {}
+  const RC = (vBRL) => (rc === 'GBP' ? gbp(vBRL / num(p.gbpbrl || 1), 0) : rc === 'USD' ? usd(vBRL / num(p.usdbrl || 1), 0) : brl(vBRL, 0));   // a R$ figure in the ⇄ currency, at today's rate (as the Histórico does for this month)
+  const apShow = (gTot) => (rc === 'GBP' ? gbp(Math.abs(gTot), 0) : RC(Math.abs(apMonthBRL(d.month, p.gbpbrl, gTot))));   // aportes: £ as typed, or each deposit at its own rate
   $('#view').innerHTML = `
   <div class="gwrap au">
    <div data-k="mes" class="gl au-sum">
-     <button class="au-s click" id="f-ap-all"><small>Aportes ${mN.toLowerCase().slice(0, 3)}</small><b>${apL.length ? `${apSum < 0 ? '−' : ''}${gbp(Math.abs(apSum), 0)}` : apOf(d.month, d.aporteGBP ?? null) === 0 ? 'nenhum' : '—'}</b>${!apL.length && apOf(d.month, d.aporteGBP ?? null) !== 0 ? '<a href="#" id="f-ap0">não houve</a>' : ''}</button>
-     <button class="au-s click" onclick="location.hash='#dividendos'"><small>Dividendos</small><b class="money">${dvN || dvR ? brl(dvR, 0) : '—'}</b></button>
+     <button class="au-s click" id="f-ap-all"><small>Aportes ${mN.toLowerCase().slice(0, 3)}</small><b>${apL.length ? `${apSum < 0 ? '−' : ''}${apShow(apSum)}` : apOf(d.month, d.aporteGBP ?? null) === 0 ? 'nenhum' : '—'}</b>${!apL.length && apOf(d.month, d.aporteGBP ?? null) !== 0 ? '<a href="#" id="f-ap0">não houve</a>' : ''}</button>
+     <button class="au-s click" onclick="location.hash='#dividendos'"><small>Dividendos</small><b class="money">${dvN || dvR ? RC(dvR) : '—'}</b></button>
      <div class="au-s"><small>Juros</small><b class="money">${(() => { const J = (DB.evLog || []).filter((e) => e.kind === 'int' && (e.date || '').slice(0, 7) === d.month); if (!J.length) return '—';
-       const t = J.reduce((t, e) => t + (e.bal || []).reduce((u, x) => u + num(x.d) * (ACC[x.p]?.cur === 'GBP' ? num(p.gbpbrl) : 1), 0), 0); return (t < 0 ? '−' : '') + brl(Math.abs(t), 0); })()}</b></div>
+       const t = J.reduce((t, e) => t + (e.bal || []).reduce((u, x) => u + num(x.d) * (ACC[x.p]?.cur === 'GBP' ? num(p.gbpbrl) : 1), 0), 0); return (t < 0 ? '−' : '') + RC(Math.abs(t)); })()}</b></div>
    </div>
 
    <div data-k="act">${evTiles()}</div>
